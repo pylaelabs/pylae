@@ -1,0 +1,118 @@
+Pylae End-User License Agreement (EULA)
+Version 1.0 — 2026-07-25
+
+>>> DRAFT — REQUIRES REVIEW BY A QUALIFIED LAWYER BEFORE USE. <<<
+This is a founder-drafted starting point, not legal advice. Pylae is a
+compliance product sold into the EU; have counsel review this agreement,
+the governing-law clause, and its interaction with consumer and
+data-protection law before you rely on it.
+
+------------------------------------------------------------------------
+
+This End-User License Agreement ("Agreement") is a legal agreement
+between you (an individual or a single entity, "You") and [TITULAR], an
+individual entrepreneur (autónomo) established in Spain, NIF [NIF],
+trading under the commercial name "Pylae" ("we", "us"),
+governing your use of the Pylae software binary and its embedded
+dashboard (the "Software").
+
+By downloading, installing, or using the Software, You agree to this
+Agreement. If You do not agree, do not use the Software.
+
+1. THE SOFTWARE IS PROPRIETARY AND CLOSED-SOURCE
+   The Software is proprietary. Its source code is not provided, not
+   licensed, and not made available under this Agreement. This is not
+   an open-source or "source-available" license. Separately, the
+   independent verifier ("pylae-verify") and the audit-evidence format
+   specification are published by Pylae under the Apache License 2.0 and
+   are NOT governed by this Agreement; use those under their own terms.
+
+2. LICENSE GRANT
+   2.1 Free tier. Subject to this Agreement, Pylae grants You a
+       worldwide, non-exclusive, non-transferable, royalty-free license
+       to install and run the Software's Free-tier functionality for any
+       purpose, including commercial use, at no charge.
+   2.2 Pro tier. Functionality designated "Pro" is enabled only with a
+       valid license key issued by Pylae and is subject to the
+       applicable subscription terms and payment. Your right to use Pro
+       functionality continues only while your subscription is active.
+   2.3 Self-hosting. You run the Software on infrastructure You control.
+       Pylae does not host, access, or receive Your data by operating
+       the Software (see the Privacy Policy for the limited telemetry and
+       license-validation network calls, which are off by default in the
+       Free tier).
+
+3. RESTRICTIONS
+   You may not, except to the extent this restriction is prohibited by
+   applicable law:
+   (a) redistribute, resell, sublicense, rent, or offer the Software as
+       a hosted or managed service to third parties as a product
+       competing with Pylae;
+   (b) circumvent, disable, or tamper with the license-key enforcement,
+       or use Pro functionality without a valid license key;
+   (c) remove or alter any proprietary notices or the Pylae marks; or
+   (d) reverse engineer, decompile, or disassemble the Software, except
+       to the limited extent applicable law expressly permits despite
+       this restriction.
+   Running the Software for Your own internal use (including commercial
+   internal use) is expressly permitted and is not "competing".
+
+4. OWNERSHIP
+   The Software is licensed, not sold. Pylae and its licensors retain
+   all right, title, and interest in and to the Software, including all
+   intellectual property rights. No rights are granted except as
+   expressly stated here.
+
+5. THIRD-PARTY AND OPEN-SOURCE COMPONENTS
+   The Software may include third-party open-source components licensed
+   under their own terms; those terms govern those components and, to the
+   extent of any conflict, prevail over this Agreement for those
+   components. An SBOM is published with each release.
+
+6. NO WARRANTY
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+   EXPRESS OR IMPLIED, INCLUDING WARRANTIES OF MERCHANTABILITY, FITNESS
+   FOR A PARTICULAR PURPOSE, AND NON-INFRINGEMENT. Pylae does not warrant
+   that the Software will meet Your requirements or that its operation
+   will be uninterrupted or error-free. The Software is a tool that helps
+   You produce and verify governance evidence; it is not legal advice and
+   does not by itself make You compliant with any law or regulation.
+
+7. LIMITATION OF LIABILITY
+   TO THE MAXIMUM EXTENT PERMITTED BY LAW, PYLAE WILL NOT BE LIABLE FOR
+   ANY INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL, OR PUNITIVE DAMAGES,
+   OR ANY LOSS OF PROFITS, DATA, OR GOODWILL. Pylae's total liability
+   under this Agreement will not exceed the greater of (a) the fees You
+   paid Pylae for the Software in the twelve months before the claim, or
+   (b) EUR 100. Nothing in this Agreement limits liability that cannot be
+   limited under applicable law.
+
+8. TERM AND TERMINATION
+   This Agreement applies while You use the Software. It terminates
+   automatically if You breach it. On termination You must stop using the
+   Software; Sections 3–7 and 9–10 survive.
+
+9. TRADEMARKS
+   The Pylae name and logo identify the Software. "PYLAE" is the
+   subject of a trademark application filed with the Spanish Patent
+   and Trademark Office (OEPM) by the party identified above.
+
+10. GOVERNING LAW
+   This Agreement is governed by the laws of Spain, without regard to
+   conflict-of-laws rules, and the courts of [LOCALIDAD], Spain have
+   exclusive jurisdiction, except where mandatory law provides otherwise.
+   [Fill LOCALIDAD and confirm the sole-trader (autónomo) registration
+   details — name, NIF, and address — at alta de autónomo; have counsel
+   review before use.]
+
+11. RELATIONSHIP TO THE TERMS OF SERVICE
+   This Agreement governs Your use of the Software binary. The Pylae
+   Terms of Service (https://pylae.net/terms/) govern the commercial
+   services (Pro subscriptions, payment, support). The two are intended
+   to be read together and without conflict; the limitation of liability
+   and warranty terms are stated identically in both. If an irreconcilable
+   conflict nonetheless arises, this Agreement controls questions about
+   use of the Software binary, and the Terms of Service control the
+   commercial relationship.
+
+Contact: legal@pylae.net

@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 474 392" width="474" height="392">
+  <!-- Pylae Logo - Gateway/Portal Symbol -->
+  <!-- Uniform 46px strokes, slope -40/94 on all diagonals -->
+  <!-- Grid: pillars at x=36|82, 129|175, 295|341, 388|434 -->
+  <!-- Bars at y=0|46, 94|140, 346|392 -->
+  <g fill="#FF5623">
+    <!-- TOP BAR: right edge diagonal from (474,0) to (434,94) -->
+    <polygon points="36,0 474,0 455,46 36,46"/>
+
+    <!-- RIGHT DIAGONAL CONNECTOR: 46px wide, slope -40/94 -->
+    <!-- Connects top bar to right pillar, edges align exactly -->
+    <polygon points="409,45 455,45 434,94 388,94"/>
+
+    <!-- LEFT OUTER PILLAR: straight section -->
+    <rect x="36" y="45" width="46" height="264"/>
+
+    <!-- LEFT DIAGONAL + BOTTOM-LEFT BAR: one piece -->
+    <!-- Outer edge: (36,308)→(2,392) slope -40/94 -->
+    <!-- Inner edge: (82,308)→(66,346) same slope, maintains 46px width -->
+    <polygon points="36,308 82,308 66,346 175,346 175,392 2,392"/>
+
+    <!-- RIGHT OUTER PILLAR: starts where diagonal ends -->
+    <rect x="388" y="93" width="46" height="299"/>
+
+    <!-- CROSSBAR: 46px tall, spans inner pillars -->
+    <rect x="129" y="94" width="212" height="46"/>
+
+    <!-- INNER LEFT PILLAR: 46px wide -->
+    <rect x="129" y="139" width="46" height="208"/>
+
+    <!-- INNER RIGHT PILLAR: 46px wide -->
+    <rect x="295" y="139" width="46" height="208"/>
+
+    <!-- BOTTOM RIGHT BAR: 46px tall -->
+    <rect x="295" y="346" width="139" height="46"/>
+  </g>
+</svg>

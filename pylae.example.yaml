@@ -1,0 +1,242 @@
+# ══════════════════════════════════════════════════════════════════════════════
+# Pylae Configuration — pylae.yaml
+# ══════════════════════════════════════════════════════════════════════════════
+#
+# Copy this file to pylae.yaml and adjust for your environment.
+# Docs: https://github.com/pylaelabs/pylae#readme
+
+# ── Deployment Mode ──────────────────────────────────────────────────────────
+# Declares the operator's intent for this deployment.
+#
+#   production    (default) — Pylae enforces a startup gate that refuses to
+#                  boot if all three core defenses (firewall, circuit_breaker,
+#                  auto_remediation) are disabled. The compliance readiness
+#                  endpoint reports the score and badge as authoritative.
+#
+#   testing_only  Explicit declaration that this is a dev/testing deployment.
+#                  The startup gate is bypassed. The compliance readiness
+#                  endpoint surfaces `testing_only_mode: true` as a
+#                  disclosure — external auditors should disregard the report.
+#
+# Leave commented (or set to `production`) for any real deployment.
+# mode: testing_only
+
+# ── Server ───────────────────────────────────────────────────────────────────
+server:
+  bind: "127.0.0.1"           # Control plane: dashboard + API (localhost = secure default)
+  port: 8080                   # Control-plane port
+  # Data plane: the /mcp listener agents connect to. Loopback by
+  # default — a security product must not open an all-interfaces
+  # listener nobody asked for. Set "0.0.0.0" for remote agents; the
+  # boot log then warns, so the exposure is on the record as deliberate.
+  # Both planes speak plain HTTP: anything reaching them from another
+  # host belongs behind a TLS-terminating reverse proxy (README:
+  # "Beyond this host: TLS").
+  data_plane_bind: "127.0.0.1"
+  data_plane_port: 8081
+  # Names clients use to reach Pylae besides this machine's own: the
+  # public name behind a reverse proxy, a domain. A request whose Host is
+  # an unlisted domain, or whose browser Origin is not its own host, this
+  # machine or a listed name, gets 403. Addresses and localhost always
+  # work, and so does a name without a dot (a Compose or cluster service
+  # name) on a bind beyond loopback while this list is empty.
+  # allowed_hosts: ["pylae.example.com"]
+  request_timeout_secs: 30     # Timeout for upstream server requests
+  max_body_size: 10485760      # Max request body (10 MB)
+
+# ── Upstream MCP Servers ─────────────────────────────────────────────────────
+# At least one server is required. Pylae connects to these and presents
+# a unified tool list to agents.
+servers:
+  - name: filesystem
+    display_name: "File System Server"
+    transport: stdio
+    command: "npx"
+    args:
+      - "-y"
+      - "@modelcontextprotocol/server-filesystem"
+      - "/home/user/documents"
+    env: {}
+    connect_timeout_secs: 10
+
+  # Example: HTTP-based MCP server
+  # - name: github
+  #   display_name: "GitHub MCP"
+  #   transport: http
+  #   url: "http://localhost:3001/mcp"
+  #   connect_timeout_secs: 5
+
+# ── Storage ──────────────────────────────────────────────────────────────────
+storage:
+  backend: sqlite              # sqlite (self-hosted) | postgresql
+  path: "./pylae.db"           # SQLite file path | For Docker use: /app/data/pylae.db)
+  # retention_days: 90         # Unset, your tier's horizon applies: 30 days on Free,
+  #                            # 184 on Pro. Set, the lesser applies.
+  # full_audit_time: "03:00"   # Local time of the daily full audit of the evidence chain
+
+# ── Dashboard ────────────────────────────────────────────────────────────────
+# The dashboard is embedded in the proxy and served on the same port.
+dashboard:
+  enabled: true
+  require_auth: true           # Require API key for dashboard access
+
+# ── Policies ─────────────────────────────────────────────────────────────────
+# List of YAML files containing policy definitions.
+# Policies are hot-reloaded when files change (if proxy.hot_reload is true).
+policies:
+  - policies/example.yaml
+
+# ── Default Action ───────────────────────────────────────────────────────────
+# Action taken when no policy matches a request: "allow" or "block"
+default_action: allow
+
+# ── Proxy Behavior ───────────────────────────────────────────────────────────
+proxy:
+  failure_mode: open           # open = forward without logging | closed = reject all
+  session_timeout_stdio_secs: 1800   # stdio idle timeout (30 min)
+  session_timeout_http_secs: 300     # HTTP/SSE idle timeout (5 min)
+  hot_reload: true             # Auto-reload policies on file change
+  hot_reload_interval_secs: 5  # Check interval
+  max_connections_per_server: 100    # Max concurrent connections per upstream
+  max_connections_global: 1000       # Max concurrent connections total
+  # A request outside MCP as Pylae speaks it gets -32601 and reaches no
+  # server. To forward one anyway, name it exactly: it is recorded and
+  # meets your policy by name, but no control of Pylae's understands it.
+  # forward_unknown_methods: ["vendor/method"]
+
+# ── Security ─────────────────────────────────────────────────────────────────
+# Runtime security features. All have safe defaults — uncomment to customize.
+security:
+  # Filesystem path for the Pro host secret. Unset uses
+  # /var/lib/pylae/host.secret on Linux, /usr/local/var/pylae/host.secret
+  # on macOS and %ProgramData%\Pylae\host.secret on Windows (override
+  # with PYLAE_HOST_SECRET_PATH).
+  #
+  # Keep it OUT of the directory holding storage.path. The secret is
+  # what authenticates the audit chain; if one backup carries both, the
+  # holder of that backup can forge evidence rather than merely read it.
+  # A boot warning fires when the two share a directory.
+  #
+  # The DIRECTORY must be writable by the Pylae user, not just readable.
+  # Pylae keeps a small freshness anchor there and rewrites it on a timer,
+  # on both tiers (Free keeps no secret, but keeps the anchor); it is what
+  # lets a boot tell a chain-intent row still in flight from one that was
+  # already settled and is being presented again. On a read-only mount —
+  # a Kubernetes Secret, for instance — every rewrite fails with a warning
+  # and the deployment stops vouching for its own rows: nothing is forged,
+  # but a crash-interrupted write can no longer be explained as the
+  # accounted-for gap it was. And once the chain-owner slot names an
+  # anchor, a stop that cannot write its last one is not clean: `pylae
+  # compact` and `pylae migrate` refuse until a run stops clean again,
+  # which needs it writable, and name this directory when that write
+  # failed, as they resolve it themselves: run them with the service's
+  # configuration, environment and working directory. Use a writable
+  # volume for this path and mount read-only secret material somewhere
+  # else.
+  # host_secret_path: /var/lib/pylae/host.secret
+  # Description Firewall — scores tool descriptions against known attack patterns
+  firewall:
+    enabled: true
+    threshold: 8               # Score to flag (lower = more sensitive)
+    # NOTE: there is no `exclude_threshold` key. The score at which a
+    # tool is excluded from responses is derived — twice `threshold` —
+    # so tuning that one number moves both.
+    # custom_patterns: []      # Additional regex patterns (appended to 30+ built-in)
+
+  # Cost Ceiling — per-agent spending limits in microcents
+  # cost_ceiling:
+  #   enabled: false
+  #   hourly_limit: 100000     # €1.00/hour
+  #   daily_limit: 1000000     # €10.00/day
+  #   monthly_limit: 10000000  # €100.00/month
+
+  # Circuit Breaker — detect and stop looping agents
+  circuit_breaker:
+    enabled: true
+    window_minutes: 5          # Sliding window for similar call detection
+    max_similar_calls: 10      # Max similar calls before tripping
+    cooldown_minutes: 5        # Cooldown after trip
+
+  # Data Flow — PII context TTL for cross-server tracking
+  data_flow_ttl_secs: 300      # 5 minutes
+
+  # Adaptive Posture — automatic security level adjustment
+  posture:
+    enabled: true              # Auto-evaluate based on live signals
+
+  # Auto-Remediation — automatic response to security events
+  auto_remediation:
+    enabled: true
+    cooldown_minutes: 60       # Per-event cooldown before re-triggering
+    # rules:                   # Per-rule enable/disable
+    #   parasitic_quarantine: true
+    #   blast_radius_reduction: true
+    #   circuit_rate_limit: true
+    #   cve_posture_elevation: true
+    #   data_flow_route_block: true
+
+# ── Agent Registration ───────────────────────────────────────────────────────
+# When true (the default since v0.2.1), only registered agents can connect.
+# When false, unknown agents are auto-registered on first contact.
+#
+# Auto-registration is what makes the per-agent kill switch optional on a
+# transport that carries no credential: `pylae stdio` lets the client pick its
+# own clientInfo.name, so a stopped agent relaunches under a new one and no
+# stop names it.
+#
+# Register with:
+#   pylae agent add <name>              # the name may connect; nothing assigned
+#   pylae agent add <name> --key <id>   # and only this credential may present it
+#                                       # (the "Key ID" line `pylae key-gen` prints)
+#
+# On `pylae stdio` use the KEYLESS form. A name assigned to a credential is
+# refused to a claim that carries none — permanently — and a stdio claim
+# never carries one.
+#
+# This file sets it to false so a copied config keeps the pre-v0.2.1 behaviour.
+# Delete the line to take the default.
+reject_unknown: false
+
+# ── Logging ──────────────────────────────────────────────────────────────────
+logging:
+  level: info                  # trace | debug | info | warn | error
+  format: pretty               # pretty | json
+
+# ── Notifications ────────────────────────────────────────────────────────────
+# Outbound alerting. The dashboard channel always works (Free);
+# webhook, email and Slack delivery are Pro features.
+# notifications:
+#   # HMAC-SHA256 secret for signing outbound webhook payloads
+#   # (sent as X-Pylae-Signature on every POST).
+#   webhook_secret: "whsec_..."
+#
+#   # Deployment-global destinations, the only ones there are: audit-event
+#   # alerts go here, and each policy's alerts go to those its notification
+#   # block names. An escalation whose policy has no block goes to all.
+#   destinations:
+#     webhook_url: "https://ops.example.com/pylae-hook"
+#     slack_url: "https://hooks.slack.com/services/T000/B000/XXXX"
+#     email: "ops@example.com"
+#
+#   # Email sender credentials (Resend) — REQUIRED when destinations.email
+#   # is set; Pylae refuses to boot otherwise (fail-secure).
+#   email:
+#     resend_api_key: "re_..."
+#     from_address: "pylae-alerts@yourdomain.com"  # domain verified in Resend
+#     # from_name: "Pylae"
+#
+#   # Per-channel minimum severity for audit-event alerts.
+#   # Defaults: dashboard=info, webhook=warn, email=error, slack=error.
+#   # alert_thresholds:
+#   #   webhook: warn
+#   #   email: error
+#   #   slack: error
+
+# ── License (Pro) ─────────────────────────────────────────────────────
+# license_key: "pl_lic_..."   # Uncomment to enable Pro features
+
+# ── Telemetry ────────────────────────────────────────────────────────────────
+# Anonymous usage statistics (version, OS, aggregate counts).
+# No action content, policy rules, agent names, or IPs are ever sent.
+# Set automatically on first run via interactive prompt. Change anytime.
+# telemetry: true              # true = opt-in | false = opt-out
