@@ -95,7 +95,7 @@ Test-only and build-tool dependencies are excluded because they are not distribu
 | `indexmap` | 2.13.0 | <https://github.com/indexmap-rs/indexmap> |
 | `parking` | 2.2.1 | <https://github.com/smol-rs/parking> |
 | `pem-rfc7468` | 0.7.0 | <https://github.com/RustCrypto/formats/tree/master/pem-rfc7468> |
-| `pin-project-lite` | 0.2.17 | <https://github.com/taiki-e/pin-project-lite> |
+| `pin-project-lite` | 0.2.19 | <https://github.com/taiki-e/pin-project-lite> |
 | `pkcs1` | 0.7.5 | <https://github.com/RustCrypto/formats/tree/master/pkcs1> |
 | `pkcs8` | 0.10.2 | <https://github.com/RustCrypto/formats/tree/master/pkcs8> |
 | `polyval` | 0.6.2 | <https://github.com/RustCrypto/universal-hashes> |
@@ -366,7 +366,7 @@ Test-only and build-tool dependencies are excluded because they are not distribu
 | `serde` | 1.0.228 | <https://github.com/serde-rs/serde> |
 | `serde_core` | 1.0.228 | <https://github.com/serde-rs/serde> |
 | `serde_derive` | 1.0.228 | <https://github.com/serde-rs/serde> |
-| `serde_json` | 1.0.149 | <https://github.com/serde-rs/json> |
+| `serde_json` | 1.0.157 | <https://github.com/serde-rs/json> |
 | `serde_path_to_error` | 0.1.20 | <https://github.com/dtolnay/path-to-error> |
 | `serde_yaml` | 0.9.34+deprecated | <https://github.com/dtolnay/serde-yaml> |
 | `sha1` | 0.10.6 | <https://github.com/RustCrypto/hashes> |
@@ -547,7 +547,7 @@ Test-only and build-tool dependencies are excluded because they are not distribu
 
 | Package | Version | Source |
 |---|---|---|
-| `dompurify` | 3.3.3 | <git://github.com/cure53/DOMPurify> |
+| `dompurify` | 3.5.2 | <git://github.com/cure53/DOMPurify> |
 
 ## Apache-2.0
 
@@ -596,7 +596,7 @@ Test-only and build-tool dependencies are excluded because they are not distribu
 | `@lezer/highlight` | 1.2.3 | <https://github.com/lezer-parser/highlight> |
 | `@lezer/lr` | 1.4.8 | <https://github.com/lezer-parser/lr> |
 | `@lezer/yaml` | 1.0.4 | <https://github.com/lezer-parser/yaml> |
-| `@remix-run/router` | 1.23.2 | <https://github.com/remix-run/react-router> |
+| `@remix-run/router` | 1.23.4 | <https://github.com/remix-run/react-router> |
 | `@tanstack/query-core` | 5.91.0 | <https://github.com/TanStack/query> |
 | `@tanstack/react-query` | 5.91.0 | <https://github.com/TanStack/query> |
 | `@types/d3-array` | 3.2.2 | <https://github.com/DefinitelyTyped/DefinitelyTyped> |
@@ -628,16 +628,16 @@ Test-only and build-tool dependencies are excluded because they are not distribu
 | `eventemitter3` | 4.0.7 | <git://github.com/primus/eventemitter3> |
 | `fast-equals` | 5.4.0 | <https://github.com/planttheidea/fast-equals> |
 | `fast-png` | 6.4.0 | <https://github.com/image-js/fast-png> |
-| `fflate` | 0.8.2 | <https://github.com/101arrowz/fflate> |
+| `fflate` | 0.8.4 | <https://github.com/101arrowz/fflate> |
 | `html-parse-stringify` | 3.0.1 | <https://github.com/henrikjoreteg/html-parse-stringify> |
 | `html2canvas` | 1.4.1 | <git@github.com:niklasvh/html2canvas> |
 | `i18next` | 26.3.6 | <https://github.com/i18next/i18next> |
 | `i18next-browser-languagedetector` | 8.2.1 | <https://github.com/i18next/i18next-browser-languageDetector> |
 | `iobuffer` | 5.4.0 | <https://github.com/image-js/iobuffer> |
 | `js-tokens` | 4.0.0 | <lydell/js-tokens> |
-| `js-yaml` | 4.1.1 | <nodeca/js-yaml> |
+| `js-yaml` | 4.3.3 | <nodeca/js-yaml> |
 | `jspdf` | 4.2.1 | <https://github.com/parallax/jsPDF> |
-| `lodash` | 4.17.23 | <lodash/lodash> |
+| `lodash` | 4.18.1 | <lodash/lodash> |
 | `loose-envify` | 1.4.0 | <git://github.com/zertosh/loose-envify> |
 | `object-assign` | 4.1.1 | <sindresorhus/object-assign> |
 | `performance-now` | 2.1.0 | <git://github.com/braveg1rl/performance-now> |
@@ -647,8 +647,8 @@ Test-only and build-tool dependencies are excluded because they are not distribu
 | `react-dom` | 18.3.1 | <https://github.com/facebook/react> |
 | `react-i18next` | 17.0.10 | <https://github.com/i18next/react-i18next> |
 | `react-is` | 18.3.1 | <https://github.com/facebook/react> |
-| `react-router` | 6.30.3 | <https://github.com/remix-run/react-router> |
-| `react-router-dom` | 6.30.3 | <https://github.com/remix-run/react-router> |
+| `react-router` | 6.30.6 | <https://github.com/remix-run/react-router> |
+| `react-router-dom` | 6.30.6 | <https://github.com/remix-run/react-router> |
 | `react-smooth` | 4.0.4 | <https://github.com/recharts/react-smooth> |
 | `recharts` | 2.15.4 | <https://github.com/recharts/recharts> |
 | `recharts-scale` | 0.4.5 | <https://github.com/recharts/recharts-scale> |

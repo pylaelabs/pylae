@@ -1,8 +1,8 @@
 # Pylae — Vendor Trust Pack
 
-*Version 0.2.5 · 2026-12-01 · Pylae (commercial name of the operator — see the [Legal Notice](https://pylae.net/legal/)) · security@pylae.net*
+*Version 0.2.6 · 2026-12-24 · Pylae (commercial name of the operator — see the [Legal Notice](https://pylae.net/legal/)) · security@pylae.net*
 
-> The claims in this pack were verified against the Pylae source code on 2026-11-18.
+> The claims in this pack were verified against the Pylae source code on 2026-12-24.
 
 This pack exists to turn a multi-week vendor security review into a short checklist. Its
 thesis is simple and, unusually, **checkable**: Pylae is self-hosted, the vendor never
@@ -59,7 +59,9 @@ What can leave the host, and what never does:
   — the `tool_name` is the tool's advertised name, not its arguments, and `chain_version` is
   a position, not chain content. A policy's notification block names channels, never
   destinations: its alerts go to the destinations you configure for the deployment, and
-  only to those it names. Its `message` is shown on the dashboard and sent nowhere else.
+  only to those it names. An escalation of a policy with no such block, or that another
+  control opened, goes to all of them. The block's `message` is shown on the dashboard and
+  sent nowhere else.
 
   Each channel adds what it needs to carry them, and nothing else:
 
@@ -137,8 +139,8 @@ Most governance tools ask you to trust their output. Pylae lets a third party **
 - **Content-addressed configuration.** The rule manifest and the effective detection rules
   the chain anchors are archived by their content hash, and each
   one re-hashes to its own address, with no secrets. A policy change is sealed in the chain
-  with the hash of the policy's content, and each action records the policy that decided it,
-  when one did; the policy's text itself is not in the export.
+  with the hash of the policy's content, and each action records the policy that matched it,
+  when one did, and what decided it; the policy's text itself is not in the export.
 - **GDPR erasure without breaking the chain.** Erasures are closed with cryptographic
   *tombstones*: the chain remains recomputable across a deletion, and out-of-band database
   wipes or forged tombstones are **detectable**, not silent.

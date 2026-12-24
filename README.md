@@ -21,7 +21,7 @@
 </p>
 
 <p align="center">
-  <code>7,247 tests · 0 runtime dependencies · Single binary · Self-hosted</code>
+  <code>7,710 tests · 0 runtime dependencies · Single binary · Self-hosted</code>
 </p>
 
 ---
@@ -33,29 +33,37 @@
 ## What is Pylae?
 
 A transparent proxy between AI agents and MCP servers. Every tool call is intercepted, evaluated against policies, scanned for threats, and logged to a tamper-evident audit chain - without modifying the agent or the server.
+
+```text
 Agent (Claude Code, Cursor, Windsurf, etc.)
     ↓
   Pylae  ← policies · security · audit
     ↓
 MCP Server (filesystem, GitHub, Stripe, etc.)
+```
 
 **Self-hosted by design - data sovereignty is the point.** Your audit trails, evidence and governance data never leave your infrastructure. A single Rust binary with no runtime dependencies that, by default, makes no network call of its own: its only traffic is to the MCP servers you configure (verify it with your own firewall). Zero sub-processors on that default path; enabling email alerts adds one, because Resend is the binary's only email transport - see the network table below.
 
-**Prove it without trusting us.** The audit chain is cryptographically verifiable and the evidence format is open. `pylae chain export` produces a portable evidence bundle with a two-level verification report you can re-run yourself - structural integrity works with no keys at all. A standalone open-source verifier, [`pylae-verify`](https://github.com/pylaelabs/pylae-verify) (Apache 2.0), lets anyone re-check a bundle without Pylae's binary at all: download a [signed release](https://github.com/pylaelabs/pylae-verify/releases) or build it from source. A cloud-telemetry vendor can't offer this; it's what a self-hosted, verifiable design makes possible.
+**Prove it without trusting us.** The audit chain is cryptographically verifiable and the evidence format is open. `pylae chain export` produces a portable evidence bundle with a two-level verification report you can re-run yourself - structural integrity works with no keys at all. A standalone open-source verifier, [`pylae-verify`](https://github.com/pylaelabs/pylae-verify) (Apache 2.0), lets anyone re-check a bundle without Pylae's binary at all: download a [signed release](https://github.com/pylaelabs/pylae-verify/releases) or build it from source. `pylae chain export` ends with the verdict as its exit code, with `pylae-verify`'s meanings: 0 when both levels and what is checked beside them read PASSED, 1 when one reads FAILED, 2 when it could not run (an error or a panic), 3 otherwise. A cloud-telemetry vendor can't offer this; it's what a self-hosted, verifiable design makes possible.
 
 **Compliance, as a tailwind - not the pitch.** When you need it, the built-in engine maps production evidence to 7 EU AI Act articles. (Note: the AI Act Omnibus, Regulation (EU) 2026/1744, moved the high-risk obligations of Annex III to Dec 2, 2027 and those of Annex I to Aug 2, 2028; what has applied since Aug 2, 2026 is the Art. 50 transparency obligations and the enforcement of the GPAI rules.) The point of Pylae today is runtime security and a durable, verifiable record - the compliance evidence falls out of it.
 
 ## Why Pylae?
-An agent tries to delete /etc/passwd         → blocked by policy and logged, with an alert if the policy asks for one
-An agent calls transfer_funds                → escalated to a human for approval
-An agent loops on the same tool call         → circuit breaker trips, the tool is blocked for that agent
-A compromised server injects instructions    → parasitic injection detected, server quarantined
-A multi-MB tool output drowns your evidence  → truncated to a marker, the SHA-256 of the original folded into the chain
-EU AI Act audit in 3 months                  → Pylae generates compliance evidence automatically
+
+| What happens | With Pylae |
+|---|---|
+| An agent tries to delete `/etc/passwd` | Blocked by policy and logged, with an alert if the policy asks for one |
+| An agent calls `transfer_funds` | Escalated to a human for approval |
+| An agent loops on the same tool call | The circuit breaker trips: that agent's calls to that tool are escalated |
+| A compromised server injects instructions | Parasitic injection detected, server quarantined, the answer withheld if you opt in |
+| A multi-MB tool output drowns your evidence | Truncated to a marker, the SHA-256 of the original folded into the chain |
+| EU AI Act audit in 3 months | Pylae generates compliance evidence automatically |
 
 No SDK changes. No agent modifications. Drop Pylae in, point your agent at it.
 
 **Secure by default.** Runtime defenses - description firewall, circuit breaker, auto-remediation - are enabled out of the box, and the agent listener binds to loopback unless you explicitly opt in to remote access. A `pylae start` invocation with all three disabled in YAML refuses to boot unless the operator declares the deployment as `mode: testing_only`. Production deployments cannot accidentally launch unprotected.
+
+**What Pylae does not see.** Pylae governs the calls that go through it: a tool an agent reaches by another route is outside its view, so make Pylae the only route to your MCP servers. And it judges what a call names and carries (tool, parameters, data types, patterns), not what the agent meant by it: no model sits in the path.
 
 ## Quick Start
 
@@ -77,6 +85,8 @@ Expand-Archive pylae.zip -DestinationPath .
 ```
 
 Open `http://localhost:8080` - the dashboard shows sample actions, security scores, compliance readiness, and policies. The demo also ships a small embedded MCP server, so you'll see live traffic flowing through the pipeline alongside the seeded data - no external agent required.
+
+**What it needs from the system.** On Linux, glibc 2.34 or later and OpenSSL 3 (`libssl.so.3`): Ubuntu 22.04, Debian 13, RHEL 9 and Amazon Linux 2023 have both, and Debian 12 once its `libssl3` package is installed. On Windows, the Microsoft Visual C++ runtime (`VCRUNTIME140.dll`). On Alpine or an older Linux, use the [Docker image](#docker).
 
 ## Connect Your Agent
 
@@ -156,17 +166,17 @@ The agent sees all upstream tools merged into a single connection. Pylae handles
 8 dedicated security subsystems in the request path:
 
 - **Description firewall** - Scores tool descriptions against 18 built-in injection and attack patterns, which a Pro deployment's signed rule manifest extends
-- **Tool pinning** - Lock tool definitions by hash to detect tampering. Pins record the rules manifest fingerprint in force at evaluation time; on boot, pins under stale rules are demoted to pending revalidation and the operator drives the recheck from the dashboard. Quarantine or revoke pins on mismatch
+- **Tool pinning** - Lock tool definitions by hash to detect tampering. Pins record the rules manifest fingerprint in force at evaluation time; on boot, pins judged by other firewall rules are demoted to pending revalidation and the operator drives the recheck from the dashboard. Quarantine or revoke pins on mismatch
 - **PII sanitization** - Detect and flag personally identifiable information in tool call parameters and responses
 - **Blast radius scoring** - Track cumulative destructive potential per session via behavioral contracts
 - **Circuit breaker** - Detect and stop looping agents with parameter fingerprinting and configurable trip thresholds
-- **Adaptive posture** - Automatic security level escalation (NORMAL → ELEVATED → HIGH) based on real-time threat signals; CRITICAL is set manually
-- **Auto-remediation** - Automated response to security events: quarantine compromised servers, block data exfiltration, rate-limit aggressive tools
-- **Data flow control** - Cross-server PII flow tracking preventing sensitive data from leaking between MCP servers
+- **Adaptive posture** - Automatic security level escalation (NORMAL → ELEVATED → HIGH), re-evaluated every 60 seconds from the last hour's security events: ELEVATED at two events, at a tool pin that is quarantined, revoked or pending revalidation, or at a sustained parasitic pattern; HIGH at three events or an active kill switch. CRITICAL is set manually
+- **Auto-remediation** - Automated response to security events: quarantine compromised servers, block an agent's route to a server after a cross-server PII flow, escalate every call an agent makes to a tool that tripped the circuit breaker. A remediation lifts itself after `cooldown_minutes` (60 by default), and an admin can lift it sooner (`POST /api/v1/security/remediation/dismiss`)
+- **Data flow control** - Cross-server PII flow tracking: when a call to one MCP server carries a type of personal data the same agent was handed by another in the last five minutes, in a result or an error's message, Pylae flags the action, records the event and blocks that agent's route to the destination server from the agent's next request on, whatever the method. The call that revealed the flow is not stopped, unless a policy with `cross_server_pii: same_type` blocks or escalates it before it is forwarded: the flow is then still recorded, and the route is not blocked for it. With `cross_server_pii: same_value` instead, the policy acts only when the call carries the same value the agent was handed, not only a value of the same type: a phone number by its number, not its extension, and, in doubt (for instance a value glued to another, cut short, or a phone, card or SSN number with a digit other than 0-9), not the same; values are compared by a keyed digest held only in memory, never written, the 4096 most recent per agent and server. An answer withheld from the agent is not something it was handed
 
 ### Additional security capabilities:
 
-- **Parasitic injection detection** - Detects prompt injection attempts hidden in tool output from compromised MCP servers
+- **Parasitic injection detection** - Detects prompt injection hidden in what an MCP server answers - a result, or an error's message and data - and, through auto-remediation, quarantines the server when it reaches the quarantine level. In an answer only prompt-injection signals count toward that level — URLs, commands and paths are what documentation carries — while every signal still counts toward the detection; a `tools/list` result counts every signal, and a `prompts/list` or `resources/templates/list` result every signal in what names and describes its items and in the strings outside them (a URI template is not prose). With `security.response_sanitization.tools_call` or `resources_read` set to `true` (both off by default; they need the description firewall on), an answer at that level does not reach the agent, who is told that the call ran and its result was withheld. The answer is recorded as any other
 - **Sustained-pattern aggregator** - Per-server tracking of repeated parasitic-firewall observations. Emits a chain-stamped `security.parasitic_zone_pattern` event and contributes an `ELEVATED`-class posture signal when the configured pattern fires, so persistent low-grade abuse escalates before it turns into a quarantine incident. Available via `GET /api/v1/security/mid-zone`
 - **Server quarantine** - Isolate suspicious MCP servers without stopping the proxy or affecting other connections
 - **Tool description sanitization** - Clean malicious content from tool descriptions before they reach the agent
@@ -181,7 +191,7 @@ The agent sees all upstream tools merged into a single connection. Pylae handles
 - **Forensic snapshot binding** - Every action persists a snapshot of the deployment state at decision time (security posture, active policies, contract, cost ceiling configuration, damage estimate) and binds that SHA-256 hash into the chain leaf. The leaf commits to the stored hash, so recomputation catches a rewritten hash; the snapshot's own columns are held by an append-only trigger that refuses any UPDATE. Auditors read the snapshot directly from the bundle endpoint - incident reports reflect the state Pylae actually saw, not a reconstruction from HEAD
 - **Deployment-posture disclosure** - The compliance readiness endpoint surfaces a typed `testing_only_mode` flag when the operator declared the deployment non-production. External auditors and compliance officers can disregard reports from non-authoritative deployments via a structured field - not buried in metadata or relying on operator honor. The score itself remains evidence-driven (computed from actions, contracts, retention, escalations); the disclosure is a separate, machine-readable signal
 - **Interleaved chain (4 leaf kinds)** - Actions, responses, GDPR erasures, and system events (server quarantine, parasitic detection, payload truncation, chain-gap, and more) all stamp into a single chain in monotonic order. The verifier walks the unified sequence, so every audit-relevant event carries the same cryptographic guarantees: its own chain slot, leaf-kind domain separation in the preimage, and, in block verification and in the export's Level 1 check, recomputation against the sealed Merkle root. No two leaves may claim one slot: responses, erasures and system events are held to that by a `UNIQUE(chain_version)` constraint, and a collision in any of the four is reported by the verifier and withholds the intact verdict. System events additionally carry append-only database triggers
-- **Action logging** - Every request and response recorded with full context: agent, server, tool, parameters, decision, policy trace, security flags
+- **Action logging** - Every request that reaches a policy decision, and its response, recorded with full context: agent, server, tool, parameters, decision, policy trace, security flags
 - **Chain verification** - Coverage percentage, gap detection, and integrity validation: under `pylae start` and `pylae demo`, a live pass every minute over the newest 300 sealed blocks and up to 2,000 leaves above them, and a full audit of the entire audit trail after each boot and every day at `storage.full_audit_time` (default `03:00`), each full audit sealed as `chain.audit_completed`; `pylae stdio` runs neither, and verifies with `pylae chain export`
 - **Single-writer guarantee** - Only the process that owns the deployment's writer lease can advance or persist chain state. Ownership is re-verified before every chain-advancing operation, the security layer refuses to activate as a parallel writer on a shared store, and ownership is decided by the owner's boot identity, re-checked on every chain write, so an owner that wakes up late, even with its clock moved back, finds another boot in the slot and cannot write past the one that replaced it. The slot's epoch only moves forward on reclaim and is kept as a forensic record. Two processes pointed at the same database cannot interleave writes into one chain. Beside the lease, an operating-system lock on the database's `.writer.lock` file refuses a second `pylae start` on the same database wherever the file system's locks exclude; where they do not, the lease decides alone. Started with `--wait-for-lease` (the Docker image's default), the second waits instead, its `/health` answering `standby`, and takes the chain when the first lets it go: after a `kill -9` under load it served a median 1.3 s later on Windows and 1.5 s on Linux (measured).
 - **Event-leaf signature verification** - Every chain-stamped event carries an HMAC signature over its canonical preimage. Signatures are checked not only in offline block verification but also during full-chain verification and boot recovery, so a tampered or forged event leaf is detected on every path rather than only when an auditor runs an offline check. A signature failure forces the chain to report as not intact while the record is still folded into the recompute, keeping content tampering independently detectable
@@ -219,7 +229,7 @@ The agent sees all upstream tools merged into a single connection. Pylae handles
 - **4 API key scopes** - admin, read_only, agent_only, webhook. HMAC-SHA256 with rotational pepper, shown once at creation
 - **Config validation** - `pylae validate` checks configuration before starting
 - **Bidirectional transport** - stdio and Streamable HTTP (SSE) support for MCP server connections
-- **Docker image** - `ghcr.io/ykonyk/pylae`, tagged with each release (`0.2.5`, `0.2`, `latest`)
+- **Docker image** - `ghcr.io/ykonyk/pylae`, tagged with each release (`0.2.6`, `0.2`, `latest`)
 - **First-run setup wizard** - Guided bootstrap via dashboard for API key creation and initial configuration
 
 ## Production Setup
@@ -238,10 +248,15 @@ The agent sees all upstream tools merged into a single connection. Pylae handles
 
 For production, supply the pepper through your secret manager instead - the `PYLAE_API_KEY_PEPPER` environment variable takes precedence over the file `init` writes.
 
+`pylae init` writes an evaluation scaffold: it allows whatever no policy names, registers an unknown agent on first contact and keeps forwarding while the action store is down. For production, `pylae init --hardened` writes `default_action: block`, `reject_unknown: true` and `proxy.failure_mode: closed` instead, with the same starter policy. Whatever no policy names is blocked, listing tools included; only registered agents connect; and a request whose action the store cannot record is refused. It prints the steps that follow, with your paths: allow rules for what your agents call, `tools/list` included, registering each agent before it connects, and a key for the dashboard.
+
 ### Docker
 
 ```bash
-cp pylae.example.yaml pylae.yaml   # set storage.path: /app/data/pylae.db
+git clone https://github.com/pylaelabs/pylae && cd pylae
+# In pylae.yaml, set storage.path to /app/data/pylae.db and name your own
+# servers: the example's needs npx, which the image does not have
+cp pylae.example.yaml pylae.yaml
 # Supply PYLAE_API_KEY_PEPPER via your secrets mechanism (env/secret)
 docker run -d --name pylae --restart unless-stopped --stop-timeout 45 \
   -p 127.0.0.1:8080:8080 -p 127.0.0.1:8081:8081 \
@@ -353,13 +368,15 @@ For CI workflows that cannot edit `pylae.yaml` (read-only mounts, Helm charts), 
 
 If `pylae start` exits with *"Refusing to start: all three core runtime defenses are disabled"*, the error message names every escape hatch - set `mode: testing_only` in `pylae.yaml` (recommended), re-enable at least one defense, or set the env var.
 
-See [`pylae.example.yaml`](pylae.example.yaml) for the full reference with security, proxy, and logging options.
+`pylae start` and `pylae stdio` end with 0 only after a clean stop. A stop that is not clean ends them with 1, as a boot that gives up, an error or a panic does, and the log says why, so a supervisor sees it.
+
+See [`pylae.example.yaml`](pylae.example.yaml) for the full reference with security, proxy, and logging options, and [`policies/example.yaml`](policies/example.yaml) for the policies it loads.
 
 ## Verifying releases
 
 All release artifacts are signed with [Sigstore cosign](https://www.sigstore.dev/) using OIDC keyless signing - no long-lived private keys to trust, just the short-lived certificate issued to the GitHub Actions workflow that produced the binary. Each archive ships alongside a single self-contained `.cosign.bundle` (signature, certificate, and transparency-log entry) with the same base name.
 
-To verify a downloaded artifact (requires [cosign](https://docs.sigstore.dev/cosign/installation/)):
+To verify a downloaded artifact (requires [cosign](https://docs.sigstore.dev/cosign/system_config/installation/)):
 
 ```bash
 cosign verify-blob \
@@ -417,7 +434,7 @@ policies:
 
 **Actions:** `allow` · `block` · `escalate` · `rate_limit` · `log_only` · `transform`
 
-**Match fields:** `server` · `agent` · `method` · `tool_name` · `resource_uri` · `prompt_name` · `schedule` · `params` · `conditions`. An unknown field is refused when the policy loads, rather than ignored and the match widened.
+**Match fields:** `server` · `agent` · `method` · `tool_name` · `resource_uri` · `prompt_name` · `schedule` · `params` · `conditions` · `cross_server_pii`. An unknown field is refused, rather than ignored and the match widened: when a policy file loads, and when a policy's match is sent through the API or the dashboard, where `server` and `agent` are spelled `server_name` and `agent_name`. `cross_server_pii: same_type` matches the call that reveals a cross-server flow of personal data, and `same_value` only one that carries the very value it was handed (see Data flow control). In `params`, in `conditions` (`params.amount`) and in a `transform`, a path names an argument of the call, unless it starts with `name`, `arguments` or `_meta`, the request's own fields: an argument called `name` is `arguments.name` (`params.arguments.name` in `conditions`).
 
 **Patterns:** exact text · globs: `*` any chars, `?` single char, `**` path wildcard, `[abc]` character class, `{a,b}` alternatives · a list, which matches any of its items · `/regex/`, a regular expression
 
@@ -464,7 +481,7 @@ Single Rust binary with embedded React dashboard. No runtime dependencies.
 | No license key, telemetry on | `POST license.pylae.net/telemetry` every 24h | Anonymous: version, OS, aggregate counts |
 | License key, telemetry off | `POST license.pylae.net/validate` at boot, every 24h, and when an administrator runs `pylae license status` or `pylae license rotate`, and on a license check once the last result kept has lapsed (a result is kept at most 24h at a time, and at most 5 minutes after a license check whose request failed), each check made while that request waits sending its own<br>`POST rules.pylae.net/v1/manifest` at every boot, every 14 days, every hour while on a cached or compiled-in copy, and when an administrator asks for it | License key and instance identifier |
 | License key, telemetry on | `POST license.pylae.net/validate` at boot, every 24h, and when an administrator runs `pylae license status` or `pylae license rotate`, and on a license check once the last result kept has lapsed (a result is kept at most 24h at a time, and at most 5 minutes after a license check whose request failed), each check made while that request waits sending its own<br>`POST rules.pylae.net/v1/manifest` at every boot, every 14 days, every hour while on a cached or compiled-in copy, and when an administrator asks for it | License key and instance identifier, with the aggregate telemetry counts attached |
-| Pro, email alerts configured | `POST api.resend.com/emails` per alert | An escalation alert: escalation and session ids, agent and server names, MCP method, tool name, the policy's name and its reason. A policy-decision alert, from a policy whose notification block names the channel: the decision, session id, agent and server names, MCP method, tool name, the policy's name and its reason; and the count of that policy's further decisions on the agent within five minutes: the decision, agent and policy names, the count and the window's start and end. A system-event alert: kind, event type, severity, actor, target type and id, chain version, timestamp. Plus a link to your configured dashboard URL on the escalation and system-event alerts. Never an approval token |
+| Pro, email alerts configured | `POST api.resend.com/emails` per alert | An escalation alert: escalation and session ids, agent and server names, MCP method, tool name, the policy's name, when a policy opened it, and the reason. A policy-decision alert, from a policy whose notification block names the channel: the decision, session id, agent and server names, MCP method, tool name, the policy's name and its reason; and the count of that policy's further decisions on the agent within five minutes: the decision, agent and policy names, the count and the window's start and end. A system-event alert: kind, event type, severity, actor, target type and id, chain version, timestamp. Plus a link to your configured dashboard URL on the escalation and system-event alerts. Never an approval token |
 | Pro, webhook or Slack configured | `POST` to the URL you configure, per alert | The same payloads, and to the webhook, when a restart regenerates a pending escalation's approval token, a notice with the escalation and action ids, the time, the reason and the boot's id. The webhook envelope adds an `event` label, a delivery timestamp, the notification id, and an escalation's approval-token **expiry** — never the token. Slack gets a rendered message from the same fields, with your dashboard link on the escalation and system-event alerts. |
 | Pro, an administrator tests a webhook URL | `POST` to that URL (`POST /api/v1/system/webhook-test`) | A `test.ping`: a fixed message, its source and the time |
 
@@ -501,9 +518,9 @@ Deployments with a license key fetch their signed rule manifest at every boot, e
 
 Past the retention horizon, a pass erases expired content until nothing is owed, yielding to the chain so its own unsealed leaves stay under half of what the boot was measured replaying, at the default settle. A deployment whose actions expire faster keeps content past its horizon, and every pass that falls behind leaves a record of what it owes, sealed whenever the chain can stamp it.
 
-On both tiers the chain detects tampering by recomputation: edit a row and the hashes stop reproducing. The tiers differ in *authorship*. Pro mixes a host secret into the deployment seed, so the keys that sign events cannot be reconstructed from anything the bundle carries. Free derives that seed from the `instance_id` alone, and the bundle carries the `instance_id` — so on Free the signature layer proves integrity, not authenticity: a holder of the bundle can derive the same keys. Treat Free's chain as tamper-evident against edits, not as proof of who wrote it. A chain that moved from Free to Pro keeps its Free part: the leaves up to the move stay signed under the Free keys.
+On both tiers the chain detects tampering by recomputation: edit a field the chain commits, such as a decision or the parameters, and the hashes stop reproducing. It does not commit the evaluation trace. The tiers differ in *authorship*. Pro mixes a host secret into the deployment seed, so the keys that sign events cannot be reconstructed from anything the bundle carries. Free derives that seed from the `instance_id` alone, and the bundle carries the `instance_id` — so on Free the signature layer proves integrity, not authenticity: a holder of the bundle can derive the same keys. Treat Free's chain as tamper-evident against edits, not as proof of who wrote it. A chain that moved from Free to Pro keeps its Free part: the leaves up to the move stay signed under the Free keys.
 
-Self-hosted. **No per-agent pricing. One licence covers three concurrent deployments. A public, flat price** - no "contact sales" to see a number. Enterprise (SSO, DPA, SLA, extra frameworks): [contact us](https://pylae.net/pricing).
+Self-hosted. **No per-agent pricing. One license covers three concurrent deployments. A public, flat price** - no "contact sales" to see a number. Enterprise (SSO, DPA, SLA, extra frameworks): [contact us](https://pylae.net/pricing).
 
 [See plans →](https://pylae.net/pricing)
 

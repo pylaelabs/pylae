@@ -1,0 +1,242 @@
+# ══════════════════════════════════════════════════════════════════════════════
+# Pylae Example Policies
+# ══════════════════════════════════════════════════════════════════════════════
+#
+# Copy and customize these for your environment.
+# Policies are evaluated by priority (highest number first). First match wins.
+#
+# Actions:       allow · block · escalate · rate_limit · log_only · transform
+# Match fields:  method · tool_name · agent · server · resource_uri
+#                prompt_name · params · conditions · schedule · cross_server_pii
+#                (`agent` / `server`, not `agent_name` / `server_name`: an
+#                 unrecognised key is rejected and the rule never loads)
+# Glob support:  * any chars · ? single char · ** path wildcard · [abc] class
+# Docs:          https://github.com/pylaelabs/pylae#policies
+
+policies:
+  # ── Block destructive file operations ────────────────────────────────────
+  - name: "block-destructive-writes"
+    description: "Prevent agents from deleting or overwriting critical files"
+    priority: 200
+    enabled: true
+    match:
+      method: "tools/call"
+      tool_name:
+        - "delete_file"
+        - "remove_directory"
+        - "move_file"
+    action: block
+    tags: ["security", "filesystem"]
+    notification:
+      channels: [dashboard]
+      message: "Blocked destructive file operation"
+
+  # ── Escalate financial operations ────────────────────────────────────────
+  - name: "escalate-financial"
+    description: "Require human approval for financial tool calls"
+    priority: 150
+    enabled: true
+    match:
+      method: "tools/call"
+      tool_name:
+        - "create_payment"
+        - "transfer_*"
+        - "refund_*"
+    action: escalate
+    escalation:
+      timeout_seconds: 300
+      default_on_timeout: block
+    tags: ["finance", "compliance"]
+    notification:
+      channels: [dashboard]
+      message: "Financial operation requires approval"
+
+  # ── Escalate high-value operations with conditions ───────────────────────
+  # Conditions are a map of field → operator → value, never a list.
+  # Operators: eq · neq · gt · lt · gte · lte · contains · matches (regex)
+  # `params.amount` is the argument `amount` of the call. `params.name` is
+  # the name of the tool: for an argument called `name`, `arguments` or
+  # `_meta`, write `params.arguments.name`. This rule sits above
+  # `escalate-financial`, which takes every transfer: the first match wins.
+  - name: "escalate-high-value"
+    description: "Escalate transfers over €1,000"
+    priority: 155
+    enabled: true
+    match:
+      method: "tools/call"
+      tool_name: "transfer_funds"
+      conditions:
+        params.amount:
+          gt: 1000
+    action: escalate
+    escalation:
+      timeout_seconds: 600
+      default_on_timeout: block
+    tags: ["finance", "high-value"]
+
+  # ── Restrict agent to specific servers ───────────────────────────────────
+  - name: "sandbox-intern-agent"
+    description: "Intern agent can only access the dev server"
+    priority: 140
+    enabled: true
+    match:
+      agent: "intern-agent"
+      server: "production-*"
+    action: block
+    tags: ["access-control"]
+
+  # ── Block access to sensitive resource paths ─────────────────────────────
+  - name: "block-sensitive-resources"
+    description: "Block reads to secrets and credentials"
+    priority: 130
+    enabled: true
+    match:
+      method: "resources/read"
+      resource_uri:
+        - "file:///etc/shadow"
+        - "file:///etc/passwd"
+        - "file:///**/.env"
+        - "file:///**/*credentials*"
+    action: block
+    tags: ["security", "secrets"]
+
+  # ── Transform: redact PII from parameters ────────────────────────────────
+  # Operations: replace (default) · remove · mask
+  # A path names an argument of the call, in dot-notation: "user.email",
+  # "data.config.value"; for one called `name`, `arguments` or `_meta`,
+  # "arguments.name". `replace` also writes it in a call that does not
+  # carry it: match only the tools that take it.
+  - name: "redact-pii-in-logs"
+    description: "Mask email and remove SSN before forwarding to upstream"
+    priority: 120
+    enabled: true
+    match:
+      method: "tools/call"
+      tool_name: "submit_application"
+    action: transform
+    transform:
+      rules:
+        "applicant.email":
+          operation: mask
+          value: "*"
+        "applicant.ssn":
+          operation: remove
+        "applicant.country":
+          operation: replace
+          value: "REDACTED"
+    tags: ["privacy", "gdpr"]
+
+  # ── Deployments in business hours only ───────────────────────────────────
+  # Deployments run Monday to Friday, 09:00-17:00 UTC; these two rules block
+  # them the rest of the time. How `schedule` reads: hours are whole UTC
+  # hours, both ends included (`from: 9`, `to: 16` is 09:00-16:59); when
+  # `from` is greater than `to`, the range crosses midnight (`from: 17`,
+  # `to: 8` is 17:00-08:59). `days` (mon-sun) and `hours` must both hold,
+  # each on the current UTC time; leave either out for any. First match
+  # wins, so both sit above every rule that could let a deployment through:
+  # `escalate-cross-server-pii`, `rate-limit-api-calls` and
+  # `allow-trusted-agent`.
+  - name: "block-deploys-at-night"
+    description: "Block deployments outside business hours: 17:00-08:59 UTC"
+    priority: 118
+    enabled: true
+    match:
+      tool_name: "deploy_*"
+      schedule:
+        hours:
+          from: 17
+          to: 8
+    action: block
+    tags: ["operations"]
+
+  - name: "block-deploys-on-weekends"
+    description: "Block deployments outside business hours: Saturday and Sunday, UTC"
+    priority: 117
+    enabled: true
+    match:
+      tool_name: "deploy_*"
+      schedule:
+        days: ["sat", "sun"]
+    action: block
+    tags: ["operations"]
+
+  # ── Escalate a call that moves personal data between servers ─────────────
+  # A call carrying a type of personal data (an email, a phone number…) that
+  # the same agent was handed by another server within data_flow_ttl_secs is
+  # escalated before it is forwarded. The flow is recorded; the route stays.
+  - name: "escalate-cross-server-pii"
+    description: "Hold personal data moving between servers for approval"
+    priority: 115
+    enabled: true
+    match:
+      method: "tools/call"
+      cross_server_pii: same_type
+    action: escalate
+    escalation:
+      timeout_seconds: 300
+      default_on_timeout: block
+    tags: ["privacy", "gdpr"]
+
+  # ── Rate limit API calls ─────────────────────────────────────────────────
+  - name: "rate-limit-api-calls"
+    description: "Prevent runaway agents from flooding upstream servers"
+    priority: 100
+    enabled: true
+    match:
+      method: "tools/call"
+    action: rate_limit
+    rate_limit:
+      max_requests: 60
+      window_seconds: 60
+      per: agent
+
+  # ── Explicit allow to override lower-priority blocks ─────────────────────
+  - name: "allow-trusted-agent"
+    description: "CI agent is trusted for all operations on staging"
+    priority: 80
+    enabled: true
+    match:
+      agent: "ci-pipeline"
+      server: "staging-*"
+    action: allow
+    tags: ["ci", "trusted"]
+
+  # ── Log all resource reads ───────────────────────────────────────────────
+  - name: "audit-resource-reads"
+    description: "Flag all resource reads for compliance audit trail"
+    priority: 50
+    enabled: true
+    match:
+      method: "resources/read"
+    action: log_only
+
+  # ── Disabled policy (kept for reference) ─────────────────────────────────
+  # Set enabled: false to deactivate without deleting.
+  - name: "block-experimental-tools"
+    description: "Temporarily disabled — re-enable after security review"
+    priority: 40
+    enabled: false
+    match:
+      tool_name: "experimental_*"
+    action: block
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# Notification channels
+# ══════════════════════════════════════════════════════════════════════════════
+#
+# Add a `notification` block to a block, rate_limit, escalate or transform
+# policy above. It alerts when the policy blocks, when its frequency limit
+# trips and when it opens an escalation. allow and log_only policies never
+# alert, and take no block.
+#
+#   notification:
+#     channels: [dashboard, webhook, email, slack]   # one or more
+#     message: "Action blocked by Pylae"             # optional, dashboard only
+#
+# The dashboard always gets the alert. Webhook, email and Slack (Pro) go to
+# the deployment's destinations, `notifications.destinations` in pylae.yaml,
+# and only to those the block names: a policy has no addresses of its own.
+# One alert per policy and agent every five minutes; the rest are counted,
+# and the count follows when the five minutes are up. Escalations are not
+# grouped.

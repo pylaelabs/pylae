@@ -68,8 +68,8 @@ servers:
 
 # ── Storage ──────────────────────────────────────────────────────────────────
 storage:
-  backend: sqlite              # sqlite (self-hosted) | postgresql
-  path: "./pylae.db"           # SQLite file path | For Docker use: /app/data/pylae.db)
+  backend: sqlite              # The only one available
+  path: "./pylae.db"           # SQLite file path; in Docker, /app/data/pylae.db
   # retention_days: 90         # Unset, your tier's horizon applies: 30 days on Free,
   #                            # 184 on Pro. Set, the lesser applies.
   # full_audit_time: "03:00"   # Local time of the daily full audit of the evidence chain
@@ -92,7 +92,7 @@ default_action: allow
 
 # ── Proxy Behavior ───────────────────────────────────────────────────────────
 proxy:
-  failure_mode: open           # open = forward without logging | closed = reject all
+  failure_mode: open           # open = keep forwarding while the action store is degraded | closed = reject requests until it recovers
   session_timeout_stdio_secs: 1800   # stdio idle timeout (30 min)
   session_timeout_http_secs: 300     # HTTP/SSE idle timeout (5 min)
   hot_reload: true             # Auto-reload policies on file change
@@ -137,11 +137,18 @@ security:
   # Description Firewall — scores tool descriptions against known attack patterns
   firewall:
     enabled: true
-    threshold: 8               # Score to flag (lower = more sensitive)
-    # NOTE: there is no `exclude_threshold` key. The score at which a
-    # tool is excluded from responses is derived — twice `threshold` —
-    # so tuning that one number moves both.
-    # custom_patterns: []      # Additional regex patterns (appended to 30+ built-in)
+    threshold: 5
+    # NOTE: the score at which a tool is flagged comes with the rules in
+    # force, 5 in the ones built into Pylae, and a tool is excluded at twice
+    # that. Another `threshold` here changes neither.
+    # custom_patterns: []      # Additional regex patterns (appended to the 18 built-in).
+    #                          # Each takes a `category`: custom (default), prompt_injection,
+    #                          # exfiltration, evasion, privilege_escalation or code_execution.
+    #                          # Only prompt_injection counts toward quarantining a server
+    #                          # for an answer; a `tools/list` result counts every category,
+    #                          # and a `prompts/list` or `resources/templates/list` result
+    #                          # every category in what names and describes its items
+    #                          # and in the strings outside them.
 
   # Cost Ceiling — per-agent spending limits in microcents
   # cost_ceiling:
@@ -171,9 +178,17 @@ security:
     # rules:                   # Per-rule enable/disable
     #   parasitic_quarantine: true
     #   blast_radius_reduction: true
-    #   circuit_rate_limit: true
+    #   circuit_breaker_rate_limit: true
     #   cve_posture_elevation: true
-    #   data_flow_route_block: true
+    #   data_flow_block: true
+
+  # Response Sanitization — withhold from the agent an answer whose prompt
+  # injection reaches the level at which its server is quarantined. Off by
+  # default, and it needs the firewall on. The call still ran, and is recorded
+  # as any other; the agent is told its result was withheld.
+  # response_sanitization:
+  #   tools_call: false
+  #   resources_read: false
 
 # ── Agent Registration ───────────────────────────────────────────────────────
 # When true (the default since v0.2.1), only registered agents can connect.
@@ -212,7 +227,8 @@ logging:
 #
 #   # Deployment-global destinations, the only ones there are: audit-event
 #   # alerts go here, and each policy's alerts go to those its notification
-#   # block names. An escalation whose policy has no block goes to all.
+#   # block names. An escalation whose policy has no block, or that another
+#   # control opened, goes to all.
 #   destinations:
 #     webhook_url: "https://ops.example.com/pylae-hook"
 #     slack_url: "https://hooks.slack.com/services/T000/B000/XXXX"

@@ -1,20 +1,15 @@
 Pylae End-User License Agreement (EULA)
-Version 1.0 — 2026-07-25
-
->>> DRAFT — REQUIRES REVIEW BY A QUALIFIED LAWYER BEFORE USE. <<<
-This is a founder-drafted starting point, not legal advice. Pylae is a
-compliance product sold into the EU; have counsel review this agreement,
-the governing-law clause, and its interaction with consumer and
-data-protection law before you rely on it.
+Version 1.1 — 2026-12-24
 
 ------------------------------------------------------------------------
 
 This End-User License Agreement ("Agreement") is a legal agreement
-between you (an individual or a single entity, "You") and [TITULAR], an
-individual entrepreneur (autónomo) established in Spain, NIF [NIF],
-trading under the commercial name "Pylae" ("we", "us"),
-governing your use of the Pylae software binary and its embedded
-dashboard (the "Software").
+between you (an individual or a single entity, "You") and the operator
+of Pylae, an individual entrepreneur (autónomo) established in Spain and
+trading under the commercial name "Pylae" ("we", "us"), governing your
+use of the Pylae software binary and its embedded dashboard (the
+"Software"). Full identification details (name, tax ID (NIF) and
+registered address) are provided on request at legal@pylae.net.
 
 By downloading, installing, or using the Software, You agree to this
 Agreement. If You do not agree, do not use the Software.
@@ -99,11 +94,8 @@ Agreement. If You do not agree, do not use the Software.
 
 10. GOVERNING LAW
    This Agreement is governed by the laws of Spain, without regard to
-   conflict-of-laws rules, and the courts of [LOCALIDAD], Spain have
+   conflict-of-laws rules, and the courts of Madrid, Spain have
    exclusive jurisdiction, except where mandatory law provides otherwise.
-   [Fill LOCALIDAD and confirm the sole-trader (autónomo) registration
-   details — name, NIF, and address — at alta de autónomo; have counsel
-   review before use.]
 
 11. RELATIONSHIP TO THE TERMS OF SERVICE
    This Agreement governs Your use of the Software binary. The Pylae

@@ -1,13 +1,66 @@
 # Changelog
 
+## v0.2.6 — 2026-12-24
+
+- **Approving an escalation now lets the call through.** The same call, sent
+  again before the escalation's deadline, goes on once: for what a policy or a
+  contract escalates, not for what a threshold does.
+- **A rule that names an argument of a call now reads it.** `params.amount` in a
+  condition, or `applicant.email` in a `transform`, as our example policies
+  write them, found nothing: the redaction forwarded the data in clear. One
+  that looks inside an argument also decides when that argument is sent as the
+  JSON text of an object, which some servers open.
+- **A policy can stop a cross-server flow of personal data** at the call that
+  reveals it: `cross_server_pii: same_type`, or `same_value`.
+- **An answer that carries a prompt injection can be withheld from the agent**
+  when it reaches the quarantine level — `security.response_sanitization`, for
+  `tools/call` and `resources/read`, off by default.
+- **`pylae init --hardened`** writes a configuration for production.
+- **`proxy.failure_mode: closed` refuses a call whose action could not be
+  recorded.**
+- **Detected now:** a card followed by its expiry or in a column beside other
+  numbers and, with the built-in rules, a phone (after its `+` code) or an IBAN
+  of Europe and a few other countries written in groups. Ten digits inside a
+  longer number or a hash are no longer taken for a phone.
+- **Who decided:** when a control and not the policy decides, the agent's
+  answer, the alerts, the incident report and the actions CSV (in a new last
+  column) name the control.
+- **Exit codes:** `pylae chain export` ends with its verdict; `pylae start` and
+  `pylae stdio` end with 1 when their stop is not clean.
+- **Calls made after a database lock are recorded again.** A node that had
+  never been able to write in the host secret's directory (on Linux only root
+  can create the default, `/var/lib/pylae`) stopped recording once another
+  process had kept its database locked for more than five seconds, and lost
+  those calls at its next stop. It now records them as soon as the database
+  takes writes again. Since v0.2.3. Keep that directory writable all the same:
+  a node that wrote in it once, and no longer can, still waits until it can.
+- **Two identical events at the same instant leave a record each.** Where the
+  clock is coarse, as on Windows, the second was kept out of the table and its
+  place in the chain read as a failed write.
+- **Updated libraries:** `serde_json` and, in the dashboard, `js-yaml`,
+  `dompurify`, `lodash`, `fflate` and React Router move to versions that fix
+  published security advisories. Four of React Router stay until its version 7.
+- **Before upgrading:** copy the database, with Pylae stopped, if you may go
+  back: the first start migrates it, and v0.2.5 does not open it afterwards.
+  Review the rules that name an argument without `arguments.`: they start to
+  act, and take their calls from the rules below them. Any rule that restricts
+  by what is inside an argument, written with `arguments.` or without it, now
+  also stops a text there that begins with `{` and is not JSON: name its tool.
+  `default_on_timeout` admits only `block`, a policy sent through the API
+  whose `match_rules` has a top-level key Pylae does not read is refused, and
+  a custom firewall pattern quarantines a server for an answer only with
+  `category: prompt_injection`. A route blocked after a cross refuses every
+  request of that agent to that server, not only `tools/call`, and, on Pro, an
+  escalation that no policy decided goes to every configured destination.
+
 ## v0.2.5 — 2026-12-01
 
-- **Licence grants are signed with a new key; Pro needs Pylae 0.2.5 or later.**
+- **License grants are signed with a new key; Pro needs Pylae 0.2.5 or later.**
 - **The placeholder CVE feed is gone.** Earlier versions shipped a placeholder
   list, matched by server name alone — all but one of its entries named an
   advisory that does not exist or that concerns other software. 0.2.5 ships
   none.
-- **Opt-in telemetry sent without a licence key is stored under a random key
+- **Opt-in telemetry sent without a license key is stored under a random key
   for each snapshot**, without your IP address or anything derived from it.
 
 ## v0.2.4 — 2026-11-12
@@ -18,7 +71,7 @@
 - **Saved policy changes take effect without a restart.**
 - **A contract's version history is a Pro feature**, as a policy's is.
 - **Signed reports download exactly as they were signed.**
-- **The bundled OpenSSL moves past eight advisories.**
+- **The `openssl` crate moves past eight advisories.**
 
 ## v0.2.3 — 2026-11-05
 
@@ -36,7 +89,7 @@
 ## v0.2.1 — 2026-09-29
 
 - **Agent management commands** — `pylae agent add`, `list`, and `remove`.
-- **Licence-key rotation** — `pylae license rotate` and `pylae license status`.
+- **License-key rotation** — `pylae license rotate` and `pylae license status`.
 - **Email and Slack alerts** for system events.
 - **`pylae init` ships a starter policy.**
 - **The published container image** can be reached by an agent and can hold a
