@@ -1,8 +1,8 @@
 # Pylae — Vendor Trust Pack
 
-*Version 0.2.6 · 2026-12-24 · Pylae (commercial name of the operator — see the [Legal Notice](https://pylae.net/legal/)) · security@pylae.net*
+*Version 0.2.6 · 2026-12-25 · Pylae (commercial name of the operator — see the [Legal Notice](https://pylae.net/legal/)) · security@pylae.net*
 
-> The claims in this pack were verified against the Pylae source code on 2026-12-24.
+> The claims in this pack were verified against the Pylae source code on 2026-12-25.
 
 This pack exists to turn a multi-week vendor security review into a short checklist. Its
 thesis is simple and, unusually, **checkable**: Pylae is self-hosted, the vendor never
@@ -209,6 +209,15 @@ can rely on it:
 - **If Pylae ceased to exist tomorrow, your exported evidence would remain structurally
   verifiable forever** with the open-source `pylae-verify` and the published specification. The
   proof does not depend on our continued existence, our servers, or our goodwill.
+- **A Pro license that stops being confirmed does not shorten what you keep.** Whether the
+  license server rejects the key or stays out of reach past the grace period, the deployment
+  runs on Free's features and its chain goes on under the same identity. Free's 30-day horizon
+  is not applied to it: `storage.retention_days` alone decides, and nothing is erased if you
+  did not set it. Taking the key out of the configuration is another matter: that makes it a
+  Free deployment, and what is older than 30 days is erased: the content of actions, the
+  reasons and notes of resolved escalations, notifications and agent profiles. Export the
+  chain first (`pylae chain export`): of all that, the export carries only the content of
+  actions.
 - This is why a single-vendor / bus-factor concern is addressed **by design** here — the
   durability of your compliance evidence is a property of open cryptography and an open format,
   not of a vendor relationship or a certificate.

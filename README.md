@@ -21,7 +21,7 @@
 </p>
 
 <p align="center">
-  <code>7,710 tests · 0 runtime dependencies · Single binary · Self-hosted</code>
+  <code>0 runtime dependencies · Single binary · Self-hosted</code>
 </p>
 
 ---
@@ -54,7 +54,7 @@ MCP Server (filesystem, GitHub, Stripe, etc.)
 |---|---|
 | An agent tries to delete `/etc/passwd` | Blocked by policy and logged, with an alert if the policy asks for one |
 | An agent calls `transfer_funds` | Escalated to a human for approval |
-| An agent loops on the same tool call | The circuit breaker trips: that agent's calls to that tool are escalated |
+| An agent loops on the same tool call | The circuit breaker trips: an escalation opens, and that agent's calls to that tool are refused for an hour by default |
 | A compromised server injects instructions | Parasitic injection detected, server quarantined, the answer withheld if you opt in |
 | A multi-MB tool output drowns your evidence | Truncated to a marker, the SHA-256 of the original folded into the chain |
 | EU AI Act audit in 3 months | Pylae generates compliance evidence automatically |
@@ -70,7 +70,7 @@ No SDK changes. No agent modifications. Drop Pylae in, point your agent at it.
 ### macOS (Intel or Apple Silicon) / Linux (x86_64)
 
 ```bash
-curl -L https://github.com/pylaelabs/pylae/releases/latest/download/pylae-$(uname -s | tr A-Z a-z)-$(uname -m | sed 's/x86_64/x64/;s/aarch64/arm64/').tar.gz | tar xz
+curl -fL https://github.com/pylaelabs/pylae/releases/latest/download/pylae-$(uname -s | tr A-Z a-z)-$(uname -m | sed 's/x86_64/x64/;s/aarch64/arm64/').tar.gz | tar xz
 
 ./pylae demo
 ```
@@ -86,7 +86,7 @@ Expand-Archive pylae.zip -DestinationPath .
 
 Open `http://localhost:8080` - the dashboard shows sample actions, security scores, compliance readiness, and policies. The demo also ships a small embedded MCP server, so you'll see live traffic flowing through the pipeline alongside the seeded data - no external agent required.
 
-**What it needs from the system.** On Linux, glibc 2.34 or later and OpenSSL 3 (`libssl.so.3`): Ubuntu 22.04, Debian 13, RHEL 9 and Amazon Linux 2023 have both, and Debian 12 once its `libssl3` package is installed. On Windows, the Microsoft Visual C++ runtime (`VCRUNTIME140.dll`). On Alpine or an older Linux, use the [Docker image](#docker).
+**What it needs from the system.** On Linux, glibc 2.34 or later and OpenSSL 3 (`libssl.so.3`): Ubuntu 22.04, Debian 13, RHEL 9 and Amazon Linux 2023 have both, and Debian 12 once its `libssl3` package is installed. On Windows, the Microsoft Visual C++ runtime (`VCRUNTIME140.dll`). On Alpine or an older Linux, use the [Docker image](#docker). There is no build for Linux on ARM: the Linux archive and the image are x86_64.
 
 ## Connect Your Agent
 
@@ -131,7 +131,7 @@ The agent sees all upstream tools merged into a single connection. Pylae handles
 - **Compliance engine** - Automated evaluation against 7 EU AI Act articles (Art. 9, 10, 11, 12, 13, 14, 15) with per-article scoring, evidence collection, and gap analysis
 - **Readiness badge** - 16-check assessment with semaphore status: compliant (green), partial (yellow), non-compliant (red)
 - **Signed rule provenance** - Firewall patterns and PII detectors delivered as a cryptographically signed manifest with deployment-specific calibration. Tamper-evident by design - the active rule set is hashable, auditable, and visible in the dashboard at any time. Maps to Art. 15 cybersecurity (Pro)
-- **Compliance reports** - Full evaluation with evidence, gaps, and overall compliance score exportable for auditors. Each article carries a `below_shipped_defaults` flag distinguishing the customer-relative status from the shipped-baseline status - a relaxed manifest cannot surface `Full` on an article whose underlying coverage would not support it under Pylae's published baseline (Pro)
+- **Compliance reports** - Full evaluation with evidence, gaps, and overall compliance score exportable for auditors. Each article carries a `below_shipped_defaults` flag distinguishing the customer-relative status from the shipped-baseline status - a manifest that changes the scores a status needs is refused, and one that lowers the chain coverage Art. 12 asks for cannot surface `compliant` there (Pro)
 - **Insurability reports** - 9-section governance posture report for cyber insurance underwriting, downloaded as JSON and signed over its whole body with the deployment's Ed25519 key (Pro)
 - **GDPR data erasure** - Selective redaction of agent data with PDF certificate preserving audit structure under Art. 6(1)(f) (Pro)
 - **Forensic export** - Evidence packages for incident response and regulatory inquiries, each carrying the SHA-256 of its content (Pro)
@@ -165,13 +165,13 @@ The agent sees all upstream tools merged into a single connection. Pylae handles
 
 8 dedicated security subsystems in the request path:
 
-- **Description firewall** - Scores tool descriptions against 18 built-in injection and attack patterns, which a Pro deployment's signed rule manifest extends
+- **Description firewall** - Scores tool descriptions against 18 built-in injection and attack patterns, which a Pro deployment's signed rule manifest extends. Your own patterns (`security.firewall.custom_patterns`) add to them on both tiers
 - **Tool pinning** - Lock tool definitions by hash to detect tampering. Pins record the rules manifest fingerprint in force at evaluation time; on boot, pins judged by other firewall rules are demoted to pending revalidation and the operator drives the recheck from the dashboard. Quarantine or revoke pins on mismatch
 - **PII sanitization** - Detect and flag personally identifiable information in tool call parameters and responses
 - **Blast radius scoring** - Track cumulative destructive potential per session via behavioral contracts
 - **Circuit breaker** - Detect and stop looping agents with parameter fingerprinting and configurable trip thresholds
 - **Adaptive posture** - Automatic security level escalation (NORMAL → ELEVATED → HIGH), re-evaluated every 60 seconds from the last hour's security events: ELEVATED at two events, at a tool pin that is quarantined, revoked or pending revalidation, or at a sustained parasitic pattern; HIGH at three events or an active kill switch. CRITICAL is set manually
-- **Auto-remediation** - Automated response to security events: quarantine compromised servers, block an agent's route to a server after a cross-server PII flow, escalate every call an agent makes to a tool that tripped the circuit breaker. A remediation lifts itself after `cooldown_minutes` (60 by default), and an admin can lift it sooner (`POST /api/v1/security/remediation/dismiss`)
+- **Auto-remediation** - Automated response to security events: quarantine compromised servers, block an agent's route to a server after a cross-server PII flow, refuse an agent's calls to the tool it was looping on. A remediation lifts itself after `cooldown_minutes` (60 by default), and an admin can lift it sooner (`POST /api/v1/security/remediation/dismiss`). Approving the escalation of a loop ends the circuit breaker's own cooldown, not the remediation
 - **Data flow control** - Cross-server PII flow tracking: when a call to one MCP server carries a type of personal data the same agent was handed by another in the last five minutes, in a result or an error's message, Pylae flags the action, records the event and blocks that agent's route to the destination server from the agent's next request on, whatever the method. The call that revealed the flow is not stopped, unless a policy with `cross_server_pii: same_type` blocks or escalates it before it is forwarded: the flow is then still recorded, and the route is not blocked for it. With `cross_server_pii: same_value` instead, the policy acts only when the call carries the same value the agent was handed, not only a value of the same type: a phone number by its number, not its extension, and, in doubt (for instance a value glued to another, cut short, or a phone, card or SSN number with a digit other than 0-9), not the same; values are compared by a keyed digest held only in memory, never written, the 4096 most recent per agent and server. An answer withheld from the agent is not something it was handed
 
 ### Additional security capabilities:
@@ -386,6 +386,8 @@ cosign verify-blob \
   <artifact>
 ```
 
+The identity in that command, `ykonyk/pylae`, is the private repository that holds Pylae's source and the workflow that builds each release. `pylaelabs/pylae` publishes the releases and the documentation.
+
 Replace `<artifact>` with the filename you downloaded:
 
 | Platform | Artifact |
@@ -500,7 +502,7 @@ Deployments with a license key fetch their signed rule manifest at every boot, e
 | | Free | Pro |
 |---|---|---|
 | **Price** | €0/mo | €349/mo |
-| Self-hosted proxy, unlimited policies & contracts, multi-server | ✓ | ✓ |
+| Self-hosted proxy, multi-server, unlimited contracts, up to 1,000 policies in force | ✓ | ✓ |
 | 8 runtime security subsystems · kill switch · cost ceiling | ✓ | ✓ |
 | Dashboard (14 pages) · Insights (23 recommendation types) | ✓ | ✓ |
 | **Tamper-evident audit chain + live verification** | ✓ | ✓ |

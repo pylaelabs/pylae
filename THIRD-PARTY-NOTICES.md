@@ -549,12 +549,6 @@ Test-only and build-tool dependencies are excluded because they are not distribu
 |---|---|---|
 | `dompurify` | 3.5.2 | <git://github.com/cure53/DOMPurify> |
 
-## Apache-2.0
-
-| Package | Version | Source |
-|---|---|---|
-| `typescript` | 5.9.3 | <https://github.com/microsoft/TypeScript> |
-
 ## BSD-3-Clause
 
 | Package | Version | Source |
@@ -596,6 +590,7 @@ Test-only and build-tool dependencies are excluded because they are not distribu
 | `@lezer/highlight` | 1.2.3 | <https://github.com/lezer-parser/highlight> |
 | `@lezer/lr` | 1.4.8 | <https://github.com/lezer-parser/lr> |
 | `@lezer/yaml` | 1.0.4 | <https://github.com/lezer-parser/yaml> |
+| `@marijn/find-cluster-break` | 1.0.2 | <https://github.com/marijnh/find-cluster-break> |
 | `@remix-run/router` | 1.23.4 | <https://github.com/remix-run/react-router> |
 | `@tanstack/query-core` | 5.91.0 | <https://github.com/TanStack/query> |
 | `@tanstack/react-query` | 5.91.0 | <https://github.com/TanStack/query> |
@@ -610,9 +605,7 @@ Test-only and build-tool dependencies are excluded because they are not distribu
 | `@types/d3-timer` | 3.0.2 | <https://github.com/DefinitelyTyped/DefinitelyTyped> |
 | `@types/js-yaml` | 4.0.9 | <https://github.com/DefinitelyTyped/DefinitelyTyped> |
 | `@types/pako` | 2.0.4 | <https://github.com/DefinitelyTyped/DefinitelyTyped> |
-| `@types/prop-types` | 15.7.15 | <https://github.com/DefinitelyTyped/DefinitelyTyped> |
 | `@types/raf` | 3.4.3 | <https://github.com/DefinitelyTyped/DefinitelyTyped> |
-| `@types/react` | 18.3.28 | <https://github.com/DefinitelyTyped/DefinitelyTyped> |
 | `@types/trusted-types` | 2.0.7 | <https://github.com/DefinitelyTyped/DefinitelyTyped> |
 | `base64-arraybuffer` | 1.0.2 | <https://github.com/niklasvh/base64-arraybuffer> |
 | `canvg` | 3.0.11 | <https://github.com/canvg/canvg> |
@@ -655,12 +648,14 @@ Test-only and build-tool dependencies are excluded because they are not distribu
 | `regenerator-runtime` | 0.13.11 | <https://github.com/facebook/regenerator/tree/main/packages/runtime> |
 | `scheduler` | 0.23.2 | <https://github.com/facebook/react> |
 | `stackblur-canvas` | 2.7.0 | <https://github.com/flozz/StackBlur> |
+| `style-mod` | 4.1.3 | <https://github.com/marijnh/style-mod> |
 | `svg-pathdata` | 6.0.3 | <https://github.com/nfroidure/svg-pathdata> |
 | `text-segmentation` | 1.0.3 | <ssh://git@github.com/niklasvh/text-segmentation> |
 | `tiny-invariant` | 1.3.3 | <https://github.com/alexreardon/tiny-invariant> |
 | `use-sync-external-store` | 1.6.0 | <https://github.com/facebook/react> |
 | `utrie` | 1.0.2 | <ssh://git@github.com/niklasvh/utrie> |
 | `void-elements` | 3.1.0 | <pugjs/void-elements> |
+| `w3c-keyname` | 2.2.8 | <https://github.com/marijnh/w3c-keyname> |
 | `zustand` | 4.5.7 | <https://github.com/pmndrs/zustand> |
 
 ## MIT AND ISC
