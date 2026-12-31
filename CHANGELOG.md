@@ -1,5 +1,115 @@
 # Changelog
 
+## v0.2.7 — 2026-12-31
+
+- **A stdio server no longer inherits Pylae's environment.** It receives a
+  short list of system variables and its own `env` block; Pylae's secrets are
+  no longer passed to it. Before upgrading, declare in `env` every other
+  variable it needs: tokens, `HTTPS_PROXY`, also those of `docker run -e`.
+- **A remote server can take a fixed token in an HTTP header:** `headers`, in
+  the entry of an `http` or `sse` server. Pylae sends them to that server alone
+  and keeps their values out of its database, API, dashboard, logs, exports and
+  alerts. The URL has to be https, or http on this machine.
+- **Of a server's URL, only the origin is kept or shown,** and a stdio server's
+  arguments stay out of the errors an agent receives and of the events; the log
+  still has them, and `pylae validate --show` prints both. An earlier version's
+  logs, backups and events keep what they had: replace a credential that was in
+  a URL or in an argument.
+- **The evidence says when an allowed action was not sent.** `allow` says that
+  Pylae decided to send a request; when it knows that the request did not
+  leave, it now seals a `proxy.action_not_sent` event that says why. The
+  absence of that record does not prove that the request was sent.
+- **A sealed decision names the key that took it:** the events of 26 kinds of
+  decision taken over the control API carry the key's id and fingerprint. The
+  author of an erasure asked for over the API is `key:<id>:<fingerprint>`, not
+  the key's name, and restricting a tool pin is recorded as `pin.relabeled`.
+- **The evidence format specification is version 0.3,** with the two new event
+  types. `pylae-verify` built from its source after 0.2.0 refuses a bundle in
+  which a JSON object repeats a member name, notes which records accompany each
+  allowed action, and no longer fails a bundle that carries its `instance_id`
+  because its chain began on Free and moved to Pro. Its 0.2.0 release does none
+  of the three.
+- **`pylae chain export` and `pylae compact` fail on evidence whose forensic
+  snapshots were changed,** with exit code 1; the report read PASSED over a
+  bundle `pylae-verify` rejected. A `REPORT.md` written by an earlier version
+  may still read so: run `pylae-verify` on its bundle.
+- **A restart no longer forgets what an agent spent.** An agent whose spend had
+  not been saved yet, which happens every five minutes, began again from zero.
+  After upgrading, one that had already spent its limit in the current window
+  can be refused from the first start: raise the limit if it has to go on. With
+  a cost ceiling and many actions stored, a start can take longer; past 31
+  seconds `/health` answers 503 until Pylae serves.
+- **A call refused because its cost cannot be resolved is sealed as blocked,**
+  with `cost_unresolved` as its source, where it was sealed as allowed: on Pro,
+  with a cost ceiling. The limits of the commented `cost_ceiling` in
+  `pylae.example.yaml` were a thousand times lower than their comments said: if
+  you copied them, check.
+- **A policy that would not be enforced is refused** (409 or 400), where the
+  API answered as done: past 1,000 enabled policies, or with rules that do not
+  compile. `pylae validate` now reads the policy files and ends with 1 if one
+  is missing or has an error: on upgrade, run it before restarting.
+- **A policy that a policy file declares is changed in the file only:** the API
+  and the dashboard refuse the change (409). The first start after upgrading
+  undoes one made that way, and takes out of each policy what its rule does not
+  say. Without its `notification` a rule stops alerting, without its
+  `rate_limit` it refuses every call it matches, and without its `transform` it
+  redacts nothing: write them in the file first.
+- **Pylae says which rules outlived their policy file.** A rule taken out of
+  its file, or whose file is gone, stays in force, an `allow` included. Each
+  start names up to 50 in the log and in a `policy.left_its_file` system event,
+  given a signing key and no configured file that Pylae could not read.
+- **A contract or a policy reaches its agent whatever the case of the name,**
+  from a to z. One written for `claude-code` did nothing on an agent registered
+  as `Claude-Code`: on upgrade it starts to apply, an `allow` too, and a
+  `block` for everyone but an agent no longer reaches it in another case.
+  Compare the names in `GET /api/v1/agents` with your contracts and policies
+  first.
+- **The API refuses (400) what did not work as written:** a contract with a
+  pattern where it takes an exact name, or with a `rate_limit` action; a
+  `rate_limit` policy without a valid rate; a `transform` policy with no rules.
+  Those already stored load and act as they did: review them.
+- **A tool that is escalated stays in `tools/list`, and one that the agent's
+  contract blocks leaves it,** so an agent sees other tools after upgrading.
+  For a tool a policy hides, the sealed `tool_excluded` says `policy_filter` or
+  `policy_and_abc_filter`, not `abc_filter`: change what reads it.
+- **Personal data and prompt injections behind JSON escapes are detected;** not
+  every encoding is covered. Expect more events, crosses, blocked routes and
+  quarantines, and a higher posture, which can escalate more calls. A
+  tool whose description reaches the firewall's threshold behind an escape is
+  withheld: before upgrading, look for backslashes in the descriptions. A text
+  with escapes takes two to three times as long to read, or more.
+- **A quarantine or a route block lifted by hand comes back when the same thing
+  is detected again.** Until its cooldown had passed, 60 minutes by default, a
+  second detection was recorded and nothing was applied. To keep one from
+  coming back, turn off its rule in `security.auto_remediation.rules`, which
+  does so for every agent and server.
+- **Health says more of what fails.** In `/health`, `audit_chain` now covers
+  the evidence chain and reads `degraded` while its verdict holds a finding,
+  and after a start until the first full audit ends; the HTTP code does not
+  change for it. `GET /api/v1/servers` shows a server Pylae could not reach as
+  `unhealthy`.
+- **A `storage.path` with a `%20`, a `?` or a leading `//` may name another
+  file than before:** Pylae read it as a URL and now takes it as written. One
+  that begins with `sqlite:` is refused, and so is, on Windows, one with a
+  colon anywhere but after the drive letter: it kept the database in a hidden
+  stream of a file, so copy it out, with Pylae stopped, before upgrading. Where
+  Pylae refuses to start a new database, it says where the earlier one is:
+  write that path.
+- **Two slow paths are gone.** One character outside ASCII in an answer no
+  longer makes its reading take many times longer with the built-in patterns.
+  On Linux, a start with tens of `http` or `sse` servers no longer leaves
+  healthy ones out until a restart.
+- **No longer failing:** a `transform` policy emptied the listings of a client
+  that sends no `params`, the rate limit template made a policy that refused
+  every call it matched, and the contract Pylae suggests blocked `tools/list`.
+  One already made stays as it is: give that policy a rate, and that contract
+  an `allow` for `tools/list` before its last rule.
+- **Also on upgrade:** the URL of an `http` server is used as written, its
+  final slash included: if yours answers only without it, take it out of `url`.
+  On Windows, a stdio `command` given by name is looked up first in the `PATH`
+  its server receives: give the full path if two share the name. Coming from
+  v0.2.5, read v0.2.6 below too, and copy the database first.
+
 ## v0.2.6 — 2026-12-24
 
 - **Approving an escalation now lets the call through.** The same call, sent

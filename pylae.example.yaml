@@ -51,11 +51,16 @@ servers:
   - name: filesystem
     display_name: "File System Server"
     transport: stdio
-    command: "npx"
+    command: "npx"             # On Windows, "npx.cmd": Pylae does not find "npx"
+    # The arguments are stored in Pylae's database and written to its log:
+    # a credential never goes here.
     args:
       - "-y"
       - "@modelcontextprotocol/server-filesystem"
       - "/home/user/documents"
+    # Variables for this server, its tokens included. Of Pylae's own
+    # environment it receives only a short list (README: "Production
+    # Setup"): any other variable it needs goes here.
     env: {}
     connect_timeout_secs: 10
 
@@ -65,6 +70,16 @@ servers:
   #   transport: http
   #   url: "http://localhost:3001/mcp"
   #   connect_timeout_secs: 5
+
+  # Example: remote MCP server that takes a token in an HTTP header.
+  # Pylae sends `headers` to this server alone. With them, the URL has to be
+  # https, or http on this machine (README: "Remote servers, and their
+  # tokens").
+  # - name: tickets
+  #   transport: http
+  #   url: "https://mcp.example.com/mcp"
+  #   headers:
+  #     Authorization: "Bearer <your-token>"
 
 # ── Storage ──────────────────────────────────────────────────────────────────
 storage:
@@ -150,12 +165,15 @@ security:
     #                          # every category in what names and describes its items
     #                          # and in the strings outside them.
 
-  # Cost Ceiling — per-agent spending limits in microcents
+  # Cost Ceiling — per-agent spending limits, in microcents: 100000000 is €1.00.
+  # A window left out, or set to `disabled`, has no limit. The estimate is
+  # required: a tool call let through without a price in its agent's contract
+  # counts for it until the server says what the call cost.
   # cost_ceiling:
-  #   enabled: false
-  #   hourly_limit: 100000     # €1.00/hour
-  #   daily_limit: 1000000     # €10.00/day
-  #   monthly_limit: 10000000  # €100.00/month
+  #   hourly_limit: 100000000               # €1.00/hour
+  #   daily_limit: 1000000000               # €10.00/day
+  #   monthly_limit: 10000000000            # €100.00/month
+  #   default_estimate_microcents: 1000000  # €0.01/call
 
   # Circuit Breaker — detect and stop looping agents
   circuit_breaker:

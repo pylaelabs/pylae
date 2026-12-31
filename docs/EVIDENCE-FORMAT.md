@@ -1,6 +1,6 @@
 # Pylae Evidence Format Specification
 
-*Version 0.2 (draft) · derived from the reference implementation at product version 0.2.5 · status: DRAFT: while its major version is 0, any version of this document may change anything.*
+*Version 0.3 (draft) · derived from the reference implementation at the product version after 0.2.6 · status: DRAFT: while its major version is 0, any version of this document may change anything.*
 
 This document specifies the on-disk format and cryptographic construction of a Pylae
 **evidence bundle** — the output of `pylae chain export` — in enough detail for an
@@ -228,10 +228,41 @@ genesis      := H( "pylae:genesis:v2" || fingerprint_bytes )
 genesis_hash := hex(genesis)
 ```
 
-`fingerprint_bytes` are the deployment fingerprint's raw bytes (derived from `instance_id`
-and, on Pro, the host secret). The bundle records the fingerprint in `identity.json`
-(`stored_seed_fingerprint`). A chain whose first leaf's `prev_hash` is not this deployment's
-`genesis_hash` is from a different deployment and MUST NOT validate here.
+`fingerprint_bytes` are the raw bytes of the deployment fingerprint the chain began under. A
+fingerprint is derived from the `instance_id` and, on Pro, the host secret (§8). `identity.json`
+declares the one the deployment had when the bundle was exported (`stored_seed_fingerprint`). It
+is also the one the chain began under, unless the deployment began on Free and moved to Pro: the
+move changes the fingerprint and rewrites no leaf, so the first leaf still links to the genesis of
+the Free fingerprint.
+
+The **Free fingerprint** of an `instance_id` is `hex(SHA-256(seed))`, with the seed of §8 and no
+host secret: computing it needs no key. §11.1 publishes one.
+
+**Which fingerprint a chain is read from (normative).** A verifier MUST start from the Free
+fingerprint of the `instance_id` in `identity.json` when `events.jsonl` carries a
+`chain.identity_upgraded` leaf (§9.3) whose `new_fingerprint` is `stored_seed_fingerprint` and
+whose `old_fingerprint` is that Free fingerprint; and from `stored_seed_fingerprint` in every
+other case.
+
+- It MUST compute the Free fingerprint, and MUST NOT take `old_fingerprint` from the record
+  unchecked: the chain would then begin wherever the record says.
+- The record counts whatever its slot, in a block or not. There may be several: a move that was
+  cut short leaves its record, and the one that completes writes another.
+- The record's leaf is recomputed in the walk like any other (§10). One that does not recompute
+  is a discrepancy, and one whose predecessor is missing is a gap's: neither passes.
+- An `instance_id` that is `null`, or is not a UUID, has no Free fingerprint. A UUID is 32 hex
+  digits, in either case, alone or with hyphens; only the form with hyphens may also be in
+  braces or after a lower-case `urn:uuid:`.
+
+A chain whose first leaf does not link to the genesis so found MUST NOT validate here: it is
+another deployment's, it was altered, or `identity.json` does not carry the `instance_id` it began
+under. A producer exports `instance_id` as `null` when its database records none, so the chain of
+a deployment that moved from Free to Pro may be whole and its bundle not show it.
+
+This says where the chain begins, and not who wrote it. Nothing here is checked with a key, so
+whoever can rewrite the rows can also add a record of a move from Free to a chain that
+began there, and declare the fingerprint it names. The declared fingerprint is not proved by the
+bundle.
 
 ---
 
@@ -267,6 +298,8 @@ normative rule for recovering that value from a bundle.
   || write_str(target_action_id) || write_str(actor) || write_str(reason)
   || write_str(timestamp) || write_str(tombstone_hash)
 ```
+`actor` is opaque to the leaf and to the tombstone (§6), which fold the same text; §9 says what
+a producer writes in it.
 
 ### 5.3 Event leaf (`0x03`)
 ```
@@ -351,10 +384,10 @@ then attests a destruction that did not happen.
 every other column the row still carries is kept only because the redaction does not name
 it, and a verifier MUST NOT report the two alike. What the redaction destroys is the evaluation's
 inputs and its trace — the columns listed above — and not the coarse grounds of the call:
-`decision_source` names which control decided (a policy, a contract, the cost ceiling, the
-blast-radius scorer, the security posture), `policy_id` names the rule that matched when one
-did, and the bundle ships no rule catalogue, so that identifier names a rule without
-disclosing it. An erased action that carried a forensic snapshot still ships it in
+`decision_source` names which control decided (a policy, a contract, the cost ceiling, a cost
+that could not be resolved, the blast-radius scorer, the security posture), `policy_id` names
+the rule that matched when one did, and the bundle ships no rule catalogue, so that identifier
+names a rule without disclosing it. An erased action that carried a forensic snapshot still ships it in
 `snapshots.jsonl` (§9), `damage_estimate` included. A verifier that renders an erased action
 MUST mark it as erased — the row carries `redacted_marker_hash` (§9) and its tombstone
 resolves under the rule below — and MUST NOT present what the row still carries as content
@@ -441,6 +474,11 @@ completeness; it is **not** part of the keyless guarantee.
 > party without the seed cannot forge it — but on Free, holding the bundle *is* holding the
 > seed. Only on Pro does "without the seed" describe a bundle recipient.
 >
+> A chain that began on Free and moved to Pro (§4) has both. Its signed events up to the
+> `chain.identity_upgraded` of the move that completed, that one included, are signed under the
+> Free seed, with the Free fingerprint in their preimage, and what this section says of Free
+> holds for them; the later ones are signed under the Pro seed.
+>
 > The keyless guarantees of §§1–7 are unaffected: they depend on hash linkage and Merkle
 > recomputation, not on the seed.
 
@@ -520,11 +558,11 @@ completeness; it is **not** part of the keyless guarantee.
   `gdpr_erasure`, `kill_switch.journal_recovered`, `kill_switch_activated`,
   `kill_switch_deactivated`, `license.cached_grant_boot`,
   `license.host_secret_blob_refreshed`, `manifest.runtime_coverage`, `parasitic_detected`,
-  `pii.detected`, `pin.demoted_pending_revalidation`, `pin.persist_failed`,
+  `pii.detected`, `pin.demoted_pending_revalidation`, `pin.persist_failed`, `pin.relabeled`,
   `pin.revalidated_to_quarantined`, `pin.revalidated_to_trusted`, `policy.changed`,
   `policy.engine_behind`, `policy.engine_caught_up`, `policy_deleted`, `policy_disabled`,
   `policy_enabled`, `posture_auto_changed`, `posture_changed`, `posture_reset_to_auto`,
-  `proxy.agent_status_indeterminate`, `proxy.boot`, `proxy.boot_without_defenses`,
+  `proxy.action_not_sent`, `proxy.agent_status_indeterminate`, `proxy.boot`, `proxy.boot_without_defenses`,
   `proxy.buffer_gap_window`, `proxy.chain_gap`, `proxy.panic`, `proxy.payload_truncated`,
   `proxy.response_leaf_withheld`, `proxy.store_degraded`, `proxy.store_recovery`,
   `proxy.upstream_delivery_indeterminate`, `server_quarantine.blocked`,
@@ -644,7 +682,8 @@ real `pylae chain export` output**; the reference implementation is `pylae-verif
 required to recompute or to report is omitted. A line MAY carry more than the bullet
 lists (`actions.jsonl` in particular serializes the whole action row, operational columns
 included), and a verifier MUST ignore fields it does not know rather than reject the line.
-An unknown field is not a conformance failure; a **missing** listed field is.
+An unknown field is not a conformance failure; a **missing** listed field is, except in the
+three payloads §9.3 lists as records beside an allowed action, where it is none.
 
 **One reading per byte (normative).** A JSON object that repeats a member name, at any
 depth, is malformed. This holds in every bundle file and in every JSON document a bundle
@@ -718,7 +757,12 @@ the producer.
   `damage_estimate` is carried as the object `write_value` consumes; a verifier feeds it
   straight into the preimage without reshaping it.
 - **`erasures.jsonl`:** `target_action_id`, `actor`, `reason`, `timestamp`, `chain_version`,
-  `tombstone_hash`, `original_params_hash`, `chain_hash`.
+  `tombstone_hash`, `original_params_hash`, `chain_hash`. `actor` says who erased, and no
+  verification step interprets it: for an erasure asked for over the control API,
+  `key:<key id>:<key fingerprint>`, the two values the `actor` of a decision carries (§9.3), so
+  `key:` and a UUID, `:` and the rest, which holds `:` itself; for one the retention period
+  brings, `system:retention`. The demo writes authors of its own. Producers up to product
+  version 0.2.6 wrote the name of the API key instead, which two keys may share.
 - **`events.jsonl`:** `id`, `event_uid`, `event_type`, `timestamp`, `details` (object),
   `signature` (nullable), `chain_version`, `chain_hash`. The file carries every event row
   that holds a slot, whatever its type and wherever the slot is: an event of a type that is
@@ -729,9 +773,10 @@ the producer.
   `v1:`-prefixed tag §8 specifies — the column Level 2 verifies, without which an
   attributed gap cannot be checked at all.
   - `details` is opaque to the leaf hash — it is fed to `write_value` whole — but it is **not**
-    opaque to verification. Four event types carry payloads that §9.2 and §10 tell a verifier
-    to read; **§9.3 gives their shape**. Every other event type's `details` is informational and
-    a verifier hashes it without interpreting it.
+    opaque to verification. Eight event types carry fields a verifier reads, and **§9.3 gives
+    their shape**: five feed the checks of §4, §9.2 and §10, and three feed only a note, *The records
+    beside an allowed action* (§10), which a verifier MAY leave out. Every other event type's
+    `details` is informational and a verifier hashes it without interpreting it.
 - **`blocks.jsonl`:** `block_number`, `merkle_root` (this **is** the `actions_count`-bound
   block root of §7), `prev_block_merkle` (nullable), `actions_count`, `first_chain_version`,
   `last_chain_version`, `last_chain_hash`. `first_chain_version` and `last_chain_version` are
@@ -822,10 +867,13 @@ replaced after the chain anchored the key, and no signature covers that.
 
 ### 9.3 Event payloads a verifier consumes
 
-Four `event_type` values carry a structured `details` that verification depends on. This
+Five `event_type` values carry a structured `details` that verification depends on, and three
+more carry fields that feed only a note (*Records beside an allowed action*, below). This
 section gives the fields a verifier **consumes**; as everywhere in §9, a payload MAY carry
-more than is listed and a verifier MUST ignore what it does not know. A **missing** listed
-field is a malformed payload, and the rule for each type says what to do about it.
+more than is listed and a verifier MUST ignore what it does not know. In the five, a
+**missing** listed field is a malformed payload, and the rule for each type says what to do
+about it. In the three, it is no failure: the record names no action, except an indeterminate
+delivery that lacks only `action_chain_version`, which is joined by its `action_id` (below).
 
 **`proxy.chain_gap`** — the producer's record of chain slots it consumed and could not fill.
 §10 makes this Level 2 material: the record is only trustworthy once the event's signature
@@ -989,7 +1037,8 @@ mismatch, and a record of that slot whose `stamp_hash` it contradicts is no reco
 
 The payload also carries `channel`, how the operator asked: `cli` on the command line of the
 boot, `api` on the control plane of a boot holding the chain for it, with `key_id`, the API key
-that sent it. Neither is consumed.
+that sent it; and `actor` and `affected`, as every record of a decision does (below). None of
+them is consumed.
 
 The occupant of `resume_version` has no predecessor to recompute against, so the attestation
 binds it. For a leaf, `resume_digest` is its leaf hash (§5) recomputed with the ASCII string
@@ -1023,15 +1072,140 @@ fingerprints and may be resolved against `config_archive.jsonl` exactly like the
 §9.2 — but see the note there: they surface only for pins that were demoted, so they are not
 a complete pin list and MUST NOT be read as one.
 
-**Other signed records.** Every other listed type (§8) carries a `details` no verification
-step consumes beyond the leaf hash and the signature, and a verifier hashes it without
-interpreting it. Among them: `chain.writer_changed`, the new owner's record of how it took the
+**`chain.identity_upgraded`** — the deployment moved from Free to Pro, and its fingerprint
+changed. Consumed: `old_fingerprint` and `new_fingerprint`, each the 64-char lowercase hex of a
+fingerprint, compared as text. The record decides which fingerprint the chain is read from (§4),
+and is read at Level 1, without its signature. One that lacks either field, or whose pair is not
+the one §4 asks for, decides nothing: its leaf is hashed like any other.
+
+**Other signed records.** Every listed type (§8) but the five above and the three of the next
+heading carries a `details` no verification step consumes beyond the leaf hash and the
+signature, and a verifier hashes it without interpreting it. Among them:
+`chain.writer_changed`, the new owner's record of how it took the
 chain, which says how the previous owner left (`handover`, an additive field) or why its slot
 was taken (`reclaimed_because`, additive too); `actions.retention_backlog`, a retention pass that left rows past their
 horizon, with its `reason`; `chain.audit_completed`, the record of a full audit a running
 deployment made; `chain.finding_observed`, what the live check saw that the record did not yet
 hold; and `storage.log_truncation_receipt`, a truncation of the write-ahead log and the erasures
 it covers.
+
+**Records beside an allowed action.** Three types say something of one allowed action, and feed
+only the note of §10, *The records beside an allowed action*, which passes and fails nothing.
+Consumed are `action_chain_version`, in the three, and `action_id`, in the first two; every other
+field of theirs is informational.
+
+An action leaf is stamped before its request is sent, so a `decision` of `allow` says that the
+producer decided to send it, and not that it did. Two records say more of one action, which
+each names in `action_chain_version`, the `chain_version` its leaf was stamped with, and in
+`action_id`, its row's `id`, which no action leaf commits to. If the action's row was never
+written, that slot does not hold its leaf: it holds none, or the leaf of another row, which has
+another `id` and of which the record says nothing, and a `proxy.chain_gap` record is what
+accounts for the leaf that is missing. A producer writes at most one of the two for an action:
+
+- `proxy.action_not_sent`: the request did not leave for its server. Of an action that lists
+  what a server offers, which may take several requests, one per page, it says that none of them
+  left. Its `details` are `action_chain_version`, an integer, `action_id`, and `reason`:
+  - `not_recorded`: the producer refused the call because the action's row was not on disk;
+  - `not_delivered`: the transport established that the request was not delivered, and it was not
+    sent again with success;
+  - `held_back`: the request was not delivered, and once connected again the producer refused to
+    send it;
+  - `listing_abandoned`: a listing of several servers was answered, because of another server,
+    before this one was asked.
+- `proxy.upstream_delivery_indeterminate`: the request may have reached its server, and the
+  producer read no MCP answer to it: none came, or what came was not one, an HTTP error among
+  them. Of an action that lists what a server offers, it speaks of the last page asked for: those
+  before it were answered. Its `details` are `action_chain_version` and `action_id`, both null
+  when the producer failed to record the action and sent its request all the same; `server`,
+  `method` and `tool`, the last null when the request names none; `delivery`, always
+  `indeterminate`; and `reason`, present only as `message_too_large`, when the server answered
+  with more than the producer reads. Producers up to product version 0.2.6 wrote it without
+  `action_chain_version`, so it is joined to its action by `action_id`; they added `error`, the
+  text of the failure, and wrote no record of either type for a listing.
+
+The third says that a response has no leaf:
+
+- `proxy.response_leaf_withheld`: the producer had a response to record for the action, the
+  server's or its own, and sealed no response leaf for it, because it had not confirmed that the
+  action's row was written. Its `details` are `action_chain_version`, an integer; `transport`; and
+  `row_written`, whether the response was written to the action's row all the same, unsealed. It
+  carries no `action_id`. If the action's row was never written and another row holds that slot,
+  nothing in the record tells it: it names a slot, and not a row.
+
+An action with one of the first two records may also hold a response: it is then the answer the
+producer gave in the server's place. Without either of the two, the response of an action that lists what a
+server offers may still be the producer's: when a listing fails because of another server or of
+a later page, or leaves a server out after a page of it was answered, the producer's answer is
+recorded also for a server that had answered, and no record says so. **The absence of both
+records does not prove that the request was sent.** A producer that stops between the action's
+leaf and the record leaves neither, and producers up to product version 0.2.6 did not write the
+first.
+
+The three records are the producer's account. Recomputing their leaves does not show that what
+they say is true, and a verifier that reports what they say reports it as the producer's statement.
+
+**Records of a decision.** Twenty-six of the listed types record a decision that an API key can
+take over the control API: `agent.binding_released`, `api_key.lifecycle`, `apply.executed`,
+`auto_remediation_dismissed`, `chain.gap_attested`, `contract.changed`,
+`cost_ceiling.config_changed`, `dismissal.created`, `escalation.approval_attempt_failed`,
+`escalation.approval_attempts_limited`, `escalation.approved`, `escalation.rejected`,
+`escalation.token_regenerated`, `escalation.token_revealed`, `gdpr_erasure`,
+`kill_switch_activated`, `kill_switch_deactivated`, `pin.relabeled`,
+`pin.revalidated_to_quarantined`, `pin.revalidated_to_trusted`, `policy.changed`,
+`policy_deleted`, `policy_disabled`, `policy_enabled`, `posture_changed` and
+`posture_reset_to_auto`. The `details` of each carry two objects beside its own fields, so the
+leaf commits who decided and on what:
+
+```
+actor:    { channel:         "api" | "policy_file" | "demo" | "cli",
+            key_id:          the UUID of the API key — with "api", and only then,
+            key_fingerprint: "sha256:" and the first 16 characters of the keyed hash the
+                             producer stored for that key at that moment — likewise }
+affected: { type: "global" | "agent" | "server" | "policy" | "contract" | "cost_ceiling"
+                  | "tool_pin" | "posture" | "remediation" | "api_key" | "recommendation"
+                  | "escalation" | "audit_chain",
+            id:   string, absent when it has none,
+            name: string, the name used to decide, absent when it has none }
+```
+
+- `channel` is how the decision came. A record born without a key says which channel it was: a
+  policy file, the demo or, for `chain.gap_attested` alone, the command line. A key created at
+  the producer's first start, or created or revoked on the command line, leaves no
+  `api_key.lifecycle`.
+- What there is only one of — the global kill switch, the posture, the cost ceiling — carries
+  `type` alone. The `name` of a `contract` is its agent, that of a `tool_pin` is
+  `<server>/<tool>`, and that of an `audit_chain` the run of slots, `<lost_from>-<lost_to>`. The
+  `id` of a `recommendation` is its `rec_id`, 64 hex characters; every other is a UUID. An
+  `agent` or a `server` without `id` is a name no row answered to, or one the producer could not
+  look up: `target_resolved` says which. A `tool_pin` without `id` is one the decision created,
+  and an `api_key` without `name` is an id no key had, or a key whose name is empty.
+- `via`, which some of these records carry, says what operation made the change, and `channel`
+  what way it came: `api`, `update` and `apply` come with the channel `api`, `file_sync` with
+  `policy_file`, and `demo` with `demo`. A record of a policy or of a contract without `via`
+  came with `api`.
+- The `approver` of an escalation's record names the same key as its `actor`.
+
+`pin.relabeled` is an operator's restriction of a tool pin, to `quarantined` or to `revoked`,
+and never a return to trust, which is `pin.revalidated_to_trusted`. It carries `method`,
+always `operator_relabel`, `server_name`, `tool_name`, `previous_status`, what the database
+said, null for a pin born there; `enforced_status`, what the producer was applying until then,
+null when it applied none; and `new_status`. The restriction is in force before its record is
+written and does not depend on it, so **the order of a pin's leaves is not the order its changes
+were applied in, and the last one does not prove the status in force.**
+
+**The absence of a record does not prove that no decision was taken.** Several take effect
+before their record is written, and a record written unsealed is not in the bundle.
+`kill_switch.journal_recovered`, which a start seals for a stop its journal on disk still held,
+is not one of the twenty-six: it names the key that asked by its name only, in `triggered_by`.
+
+A verifier consumes neither object. They are the producer's account of who asked, with the
+origin the signature gives them (§8) and no more: recomputing the leaf shows that the record
+agrees with the chain, not that the holder of that key took the decision. Only the producer can
+match a fingerprint to a key, and not once a rotation of the secret that keys the hash has
+replaced the hash it stored. The bundle says whose key a `key_id` is only where a record gives
+its name: an `api_key.lifecycle` of that key, or one that writes the name before the id, as
+`resolved_by` does in `escalation.approved`. Producers up to product version 0.2.6 wrote neither
+object, and no `pin.relabeled`.
 
 ---
 
@@ -1079,7 +1253,8 @@ material, because what a record says is only trustworthy if its signature verifi
   look: of a slot no leaf holds, the leaf before
   that is not what a record's `prev_hash` says, and the leaf after that does not recompute
   from its `stamp_hash`, are **located**; records that disagree locate nothing. This reading
-  passes and fails nothing.
+  passes and fails nothing. Neither does the note below, *The records beside an allowed action*,
+  which reads three other records without their signatures.
 - At **Level 2** each record binds both neighbours of its slot (§9.3). A **threaded** slot is
   not a gap: linkage goes through it. A **dropped** slot is explained and is a gap all the
   same: the lost leaf recorded something that happened, so the chain is not intact. Where
@@ -1103,6 +1278,63 @@ no record restores a root, and the verdict names those blocks: a signed record o
 loss accounts for each. A root that
 does not recompute from leaves that hold every slot of its range is a mismatch at both
 levels.
+
+**The records beside an allowed action.** A `decision` of `allow` does not say what became of the
+request (§9.3). A verifier MAY say which records the bundle holds beside each allowed action. It
+is a **note**: it checks nothing, and no verdict and no exit status depends on it. A verifier that
+gives it MUST count by these rules, so that two verifiers give the same counts.
+
+- **Which actions.** A row of `actions.jsonl`, erased or not, with `decision` equal to `allow` and
+  a `chain_version` in the domain. It is **counted** when a block whose header is in the domain has
+  that slot in its range, and otherwise it is **outside every sealed block**. A row with no
+  `chain_version` holds no action leaf and is neither, and so is one whose slot is outside the
+  domain, which is a discrepancy already.
+- **Which records accompany it.** Leaves in any slot of the domain, in a block or in none:
+  - its **response leaf**: the one of its own row, in `response_chain_version`;
+  - each **indeterminate-delivery event** (`proxy.upstream_delivery_indeterminate`) and each
+    **not-sent event** (`proxy.action_not_sent`) whose `action_chain_version` is the action's slot
+    and whose `action_id` is its row's `id`: with another `id`, the record speaks of another row
+    (§9.3). An indeterminate delivery whose `action_chain_version` is null, or absent, as in those
+    producers up to product version 0.2.6 wrote, is joined by `action_id` alone;
+  - each **response-not-sealed event** (`proxy.response_leaf_withheld`) whose
+    `action_chain_version` is the action's slot.
+
+  An `action_chain_version` is a slot only as an integer token (§2.1): `5.0` is none. An event that
+  names no action of the bundle this way accompanies none. Where two rows hold what an event names,
+  which is a discrepancy already, it accompanies both. Two events of one type are two records. A
+  response lost and declared in a `proxy.chain_gap` is not one: its slot is a gap, and is reported
+  as such.
+- **What the note says.** How many actions are counted; how many have each combination of records,
+  and at which slots; how many have **more than one record**; how many have **none of these
+  records**, and at which slots; and how many allowed actions are outside every sealed block, with
+  the first and the last of their slots. The last three are said also when they are zero. The slots
+  of the counted actions with a response leaf and nothing else MAY be left out: they are those of
+  the counted actions that no other line gives. The records are named as above in bold, in the
+  order response leaf, indeterminate-delivery event, response-not-sealed event, not-sent event.
+  More than one record is ordinary: an action not sent may hold the answer the producer gave in
+  the server's place. An indeterminate delivery and a not-sent event of one action are not, since
+  a producer writes at most one of the two, and the note marks them as contradicting each other.
+- **What it is worth.** It describes the rows as they stand and is worth no more than the level
+  that read them. At Level 1 the events are read without their signatures, and a leaf beside a gap
+  as its row states it. The note says this itself, by what Level 1 concluded: with PASSED, that
+  Level 1 shows the bundle consistent and not who wrote it; with GAPS or FAILED, that it has not
+  shown even that.
+- **What the join does not establish.** An action leaf does not commit to its row's `id` (§5.1), so
+  no leaf seals which action a response belongs to, nor an indeterminate delivery joined by
+  `action_id` alone: whoever can write the rows can exchange the `id` and the response of two
+  actions, and every leaf still recomputes. Every leaf recomputes too when the `id` of one action is
+  changed, in its row and in its snapshot: an event that names the action by slot and `id` then
+  accompanies none, and the action may be counted with none of these records. A
+  response-not-sealed event is joined by slot alone, and may speak of an action whose row was
+  never written and whose slot another row holds (§9.3).
+- **What a record does not say.** A response leaf does not say who answered, the server or the
+  producer. The note names records and does not read `reason`: an indeterminate delivery with
+  `message_too_large` is a call the server answered.
+- **What the absence of a record does not say.** That an action has none of these records proves
+  neither that its request was sent nor that it was not, nor that it had no answer. The request may
+  have been in flight when the bundle was exported. The action may have been erased before its
+  response arrived, or the response, or the record itself, may have been written unsealed or not
+  written. And producers up to product version 0.2.6 did not record that a request was not sent.
 
 A conformant verifier states which level it achieved and never conflates the two.
 

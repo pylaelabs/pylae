@@ -1,6 +1,6 @@
 # Pylae — Vendor Trust Pack
 
-*Version 0.2.6 · 2026-12-25 · Pylae (commercial name of the operator — see the [Legal Notice](https://pylae.net/legal/)) · security@pylae.net*
+*Version 0.2.7 · 2026-12-31 · Pylae (commercial name of the operator — see the [Legal Notice](https://pylae.net/legal/)) · security@pylae.net*
 
 > The claims in this pack were verified against the Pylae source code on 2026-12-25.
 
@@ -117,6 +117,35 @@ What can leave the host, and what never does:
   A deployment **with no license key and telemetry off runs fully offline** — it never
   reaches either host —
   and demo mode reaches neither host and sends no alert off the host.
+- **The credentials of your MCP servers stay with you.** The token of a remote server is
+  declared in your `pylae.yaml`, under `headers` in that server's entry. Pylae sends it with its
+  requests to that server and to no other, over TLS or without leaving the machine, and does not
+  store it: it is not in Pylae's database, API, dashboard, logs, exports, alerts or telemetry, nor
+  in the answers and errors Pylae writes itself. Of a remote server's URL, Pylae stores and shows
+  only the scheme, the host and the port. A user and a password written in that URL are sent as
+  they are, over plain http too, where a proxy named in Pylae's environment or in the system's
+  settings sees them. `pylae validate --show` prints token and URL as you wrote them, and an
+  error in another part of that file can quote either if the file reuses it there through a YAML
+  alias.
+- **What a server answers is not cleaned of credentials.** If a server repeats in an answer the
+  credential it was sent, it reaches the agent, and it can end in the log, the database, the API
+  (for a read-only key too) and the evidence export. If it puts it in the name of a tool, it can
+  also end in the dashboard, the alerts and sealed records, which are never deleted.
+- **A stdio server receives a fixed list of variables, not Pylae's environment.** Of its own
+  variables Pylae passes it only these, when it has them: on Windows `APPDATA`, `HOMEDRIVE`,
+  `HOMEPATH`, `LOCALAPPDATA`, `PATH`, `PROCESSOR_ARCHITECTURE`, `SYSTEMDRIVE`, `SYSTEMROOT`,
+  `TEMP`, `USERNAME`, `USERPROFILE` and `PROGRAMFILES`; on every other system `HOME`, `LOGNAME`,
+  `PATH`, `SHELL`, `TERM` and `USER`. The API key pepper is not among them; but the server runs as
+  the same user as Pylae, and can read on its own what that user can. Its credentials go in
+  the `env` block of its entry, which Pylae passes to it and does not store. Its command and its
+  arguments **are** stored in the database and written to the log each time it starts, and the
+  API and the dashboard show the command, so a credential does not belong there; Pylae writes the
+  arguments in no answer to an agent and in no event. An `env` that an administrator sends
+  through the API (`PUT /api/v1/servers/{id}`) is stored, and passed to no server.
+- **What v0.2.6 or an earlier version wrote is not rewritten.** Its logs and events, and an export
+  that carries those events, can hold the arguments of a stdio server; its logs, and the row of a
+  remote server no longer in `pylae.yaml`, the whole URL; and its backups, both. Replace a
+  credential that was in either.
 - **Sub-processors on the runtime data path: zero by default, one if you enable email
   alerts.** Payment (Stripe) never touches deployment data at all. Transactional email
   (Resend) supports the commercial relationship — and, if and only if you configure
@@ -148,15 +177,22 @@ Most governance tools ask you to trust their output. Pylae lets a third party **
   an `identity.json`, a human-readable `REPORT.md`, and a `MANIFEST.json` containing a
   SHA-256 of every other file. It is plain data, not tied to our code.
 - **Open verifier.** `pylae-verify` (Apache 2.0, *published separately*: [releases](https://github.com/pylaelabs/pylae-verify/releases)) together with the
-  published evidence-format specification re-computes every keyless check of the bundle, and
-  reports the keyed level as skipped.
+  published evidence-format specification re-computes, with no key, the chain, its blocks, its
+  forensic snapshots, its archived configuration and each erasure's tombstone, and reports the
+  keyed level as skipped. `pylae-verify` does not hold a stored response to its leaf, nor look for
+  an erasure mark on a row that no erasure targets; `pylae chain export` does both, except for a
+  response that was truncated before it was stored, which neither checks.
 
 **Honest scope — what the verifier does and does not prove.** We state this precisely so you
 can rely on it:
 
 - **Verifiable by anyone, keyless, without trusting our binary:** the chain's *structural*
-  integrity (hash-linkage, Merkle roots, the leaf-count binding), the content-addressed
-  anchors, and tombstone consistency. Naive tampering with an exported database is caught.
+  integrity (hash-linkage, Merkle roots, the leaf-count binding), the forensic
+  snapshots, the content-addressed anchors, and tombstone consistency. `pylae-verify` catches an
+  edit made without recomputing the hashes when it falls on a value a leaf commits or on a
+  forensic snapshot's inputs. It does not catch one to an operational column that no leaf
+  commits, such as the latency, or to the text of a stored response, nor the removal of the
+  newest rows with the blocks that seal them.
 - **Verifiable asymmetrically by a third party — on Pro:** the signed insurability report,
   via its exported ed25519 public key. The signing key is derived from the deployment seed,
   and on Pro that seed mixes in a host secret that never leaves the machine.
@@ -177,6 +213,22 @@ can rely on it:
   stronger anti-operator tamper-evidence (ed25519 signatures over block roots and/or external
   timestamp anchoring) is on the roadmap. We would rather scope this correctly than overstate
   it.
+- **What an allowed action proves.** An action is sealed before its request goes to the server:
+  `allow` says that Pylae decided to send it, not that it was sent or that it ran. The export
+  carries two sealed events that say more. `proxy.action_not_sent` says that the request did not
+  leave, and why; for a listing, that none of its pages left. `proxy.upstream_delivery_indeterminate`
+  says that the request may have reached the server and Pylae read no MCP answer to it; for a
+  listing, it speaks of the last page asked for. An action with either can also hold a response:
+  the answer Pylae gave in the server's place. With neither, the response of a listing can still
+  be Pylae's: when a listing fails because of another server or of a later page, or leaves a
+  server out after a page of it was answered, Pylae's answer is recorded also for a server that
+  had answered, and no event says so. **Having neither does not prove that the request was
+  sent:** if Pylae stops before the event is on disk, or cannot seal or write it, neither is in
+  the export, and v0.2.6 or earlier wrote no event for a request that did not leave, nor for an
+  uncertain listing.
+  Both events are Pylae's account of the sending, not the server's: the verifier recomputes them as
+  it does every sealed event, and does not judge what they say. The specification says how each
+  names its action.
 
 ---
 
